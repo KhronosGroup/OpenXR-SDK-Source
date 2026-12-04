@@ -1101,6 +1101,7 @@ struct OpenXrProgram : IOpenXrProgram {
         }
 
         std::vector<XrSpatialContainerLayerVolumeClippingEXT> containerVolumeClippings;
+        containerVolumeClippings.reserve(kNumContainers);
         std::vector<XrSpatialContainerLayerEXT> containerLayers;
         std::array<std::vector<const XrCompositionLayerBaseHeader*>, kNumContainers> layerPointersPerContainer;
 
