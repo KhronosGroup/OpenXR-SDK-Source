@@ -758,50 +758,50 @@ view_configurations.adoc|||views for which an application can render images.
 XR_ANDROID_trackables.xml|||Indicates that the trackable or anchor tracking is paused but may be resumed in the future.
 XR_EXT_spatial_container.xml|||No content is clipped to the bounding volume of the spatial container.  Content can draw outside of the spatial container's bounds.
 XR_QCOM_hand_tracking_gesture.xml|||Indicates that no gesture can be detected.
-xr.fragmented.xml|||A recoverable error has occurred. The runtime will attempt to recover, but some functionality may be temporarily unavailable.
-xr.fragmented.xml|||ANchor cannot be persisted because it is not tracking.
-xr.fragmented.xml|||At the time of the call the runtime was unable to locate the space and cannot fulfill your request.
-xr.fragmented.xml|||Custom Tracker Profile. The application can define a custom tracker profile. See slink:XrMarkerDetectorCustomProfileInfoML for more details.
-xr.fragmented.xml|||Explicitly create the swapchain with fragment density map foveation support. The application must ensure that the swapchain is using the Vulkan graphics API and that the VK_EXT_fragment_density_map extension is supported and enabled.
-xr.fragmented.xml|||Explicitly create the swapchain with scaled bin foveation support. The application must ensure that the swapchain is using the OpenGL graphics API and that the QCOM_texture_foveated extension is supported and enabled.
-xr.fragmented.xml|||Indicates that a soft fade to transparent should be added to the frame in the compositor to blend any hard edges at the FOV limits.
-xr.fragmented.xml|||Indicates that face tracking is paused but may be resumed in the future.
-xr.fragmented.xml|||Indicates that the content for this frame is protected and should not be recorded or captured outside the graphics system.
-xr.fragmented.xml|||Indicates that the created slink:XrBodyTrackerFB tracks the set of body joints described by elink:XrBodyJointFB enum, i.e. the flink:xrLocateBodyJointsFB function returns an array of joint locations with the count of ename:XR_BODY_JOINT_COUNT_FB and can be indexed using elink:XrBodyJointFB. This includes the upper body, both hands, and torso.
-xr.fragmented.xml|||Indicates that the created slink:XrBodyTrackerFB tracks the set of body joints described by elink:XrFullBodyJointMETA enum, i.e. the flink:xrLocateBodyJointsFB function returns an array of joint locations with the count of ename:XR_FULL_BODY_JOINT_COUNT_META and can be indexed using elink:XrFullBodyJointMETA. This extends the joints of ename:XR_BODY_JOINT_SET_DEFAULT_FB by also including the lower body.
-xr.fragmented.xml|||Indicates the item may be the cause of issues.
-xr.fragmented.xml|||Indicates whether or not foveation data is valid. This can happen if the eye tracker is obscured, the camera has dirt, or eye lid is closed, etc.
+XR_FB_passthrough.xml|||A recoverable error has occurred. The runtime will attempt to recover, but some functionality may be temporarily unavailable.
+XR_ANDROID_device_anchor_persistence.xml|||ANchor cannot be persisted because it is not tracking.
+XR_ML_world_mesh_detection.xml|||At the time of the call the runtime was unable to locate the space and cannot fulfill your request.
+XR_ML_marker_understanding.xml|||Custom Tracker Profile. The application can define a custom tracker profile. See slink:XrMarkerDetectorCustomProfileInfoML for more details.
+XR_FB_foveation.xml|||Explicitly create the swapchain with fragment density map foveation support. The application must ensure that the swapchain is using the Vulkan graphics API and that the VK_EXT_fragment_density_map extension is supported and enabled.
+XR_FB_foveation.xml|||Explicitly create the swapchain with scaled bin foveation support. The application must ensure that the swapchain is using the OpenGL graphics API and that the QCOM_texture_foveated extension is supported and enabled.
+XR_ML_frame_end_info.xml|||Indicates that a soft fade to transparent should be added to the frame in the compositor to blend any hard edges at the FOV limits.
+XR_ANDROID_face_tracking.xml|||Indicates that face tracking is paused but may be resumed in the future.
+XR_ML_frame_end_info.xml|||Indicates that the content for this frame is protected and should not be recorded or captured outside the graphics system.
+XR_FB_body_tracking.xml|||Indicates that the created slink:XrBodyTrackerFB tracks the set of body joints described by elink:XrBodyJointFB enum, i.e. the flink:xrLocateBodyJointsFB function returns an array of joint locations with the count of ename:XR_BODY_JOINT_COUNT_FB and can be indexed using elink:XrBodyJointFB. This includes the upper body, both hands, and torso.
+XR_META_body_tracking_full_body.xml|||Indicates that the created slink:XrBodyTrackerFB tracks the set of body joints described by elink:XrFullBodyJointMETA enum, i.e. the flink:xrLocateBodyJointsFB function returns an array of joint locations with the count of ename:XR_FULL_BODY_JOINT_COUNT_META and can be indexed using elink:XrFullBodyJointMETA. This extends the joints of ename:XR_BODY_JOINT_SET_DEFAULT_FB by also including the lower body.
+XR_EXT_debug_utils.xml|||Indicates the item may be the cause of issues.
+XR_META_foveation_eye_tracked.xml|||Indicates whether or not foveation data is valid. This can happen if the eye tracker is obscured, the camera has dirt, or eye lid is closed, etc.
 xr.fragmented.xml|||Insufficient permissions. This error is included for use by vendor extensions. The precise definition of `XR_ERROR_PERMISSION_INSUFFICIENT` and actions possible by the developer or user to resolve it can vary by platform, extension or function. The developer should refer to the documentation of the function that returned the error code and extension it was defined.
-xr.fragmented.xml|||Low quality, this anchor can be expected to move significantly.
-xr.fragmented.xml|||Medium quality, this anchor may move slightly.
-xr.fragmented.xml|||Non-recoverable error has occurred. A device reboot or a firmware update may be required.
-xr.fragmented.xml|||Notifies that the sub-domain has reached a critical level with significant performance degradation. The application should take drastic mitigation action
-xr.fragmented.xml|||Notifies that the sub-domain has reached an early warning level where the application should start proactive mitigation actions with the goal to return to the ename:XR_PERF_SETTINGS_NOTIF_LEVEL_NORMAL_EXT level
-xr.fragmented.xml|||Operation failed because the space referenced cannot be located.
-xr.fragmented.xml|||Optimized for accuracy. Use this profile to optimize for accurate marker poses. This can cause increased load on the compute.
-xr.fragmented.xml|||Optimized for speed. Use this profile to reduce the compute load and increase detection/tracker speed. This can result in low accuracy poses.
-xr.fragmented.xml|||Provides the application with read-only access (i.e. application cannot modify the store associated with this scope) to spatial entities persisted and managed by the system. The application can: use the UUID in the persistence component for this scope to correlate entities across spatial contexts and device reboots.
-xr.fragmented.xml|||Results in the same output as the `Default` mode, furthermore, runtime can provide a precise result by using the audio input.
-xr.fragmented.xml|||Semantic label of opening, usually refers to a space that something or someone can pass through.
-xr.fragmented.xml|||Semantic label of sofa, usually refers to a seat that multiple people can sit on.
-xr.fragmented.xml|||The confidence is fair, current environmental conditions may adversely affect localization.
-xr.fragmented.xml|||The confidence is high, persistent content should be stable.
-xr.fragmented.xml|||The coordinate origin of the swapchain image must be considered to be flipped vertically.
-xr.fragmented.xml|||The hit point cannot be determined because it lies outside of the field of view.
-xr.fragmented.xml|||The intersection with the environment is found, but the hit orientation cannot be determined.
-xr.fragmented.xml|||The map localization service cannot export cloud based maps.
-xr.fragmented.xml|||The system can show passthrough with realistic colors. ename:XR_PASSTHROUGH_CAPABILITY_BIT_FB must: be set if ename:XR_PASSTHROUGH_CAPABILITY_COLOR_BIT_FB is set.
-xr.fragmented.xml|||The triangle mesh is mutable (can be modified after it is created).
-xr.fragmented.xml|||The user of the tracker may have been changed.
-xr.fragmented.xml|||This data source value indicates that the hand tracking system should use wide motion mode inference to provide hand poses when the hands are not directly visible to the tracking cameras
-xr.fragmented.xml|||This mode should be used for images that are known to be static or semi-static. This mode leads to less power consumption in comparison to the dynamic mode. If a static image is being moved, it will be updated with a much higher latency than using the dynamic mode.
-xr.fragmented.xml|||This value indicates that the body tracking runtime uses a simpler algorithm or less input to estimate the body pose in a way that trades off pose quality for system performance. For example, low fidelity may not accurately track a user's elbows.
-xr.fragmented.xml|||This value indicates that the body tracking runtime uses more advanced algorithms or more inputs to estimate the body pose. For example high fidelity may track a user's elbows.
-xr.fragmented.xml|||Winding order is unknown and the runtime cannot make any assumptions on the triangle orientation
-xr.fragmented.xml|||exclusive mesh; indicates that which the viewer cannot see.
-xr.fragmented.xml|||face tracking uses visual data to estimate expressions. Face tracking may use audio to further improve the quality of face tracking.
-xr.fragmented.xml|||inclusive mesh; indicates strictly that which the viewer can see.
-xr.fragmented.xml|||indicates that the system has a physically tracked keyboard to report.  If not set then no other bits should be considered to be valid or meaningful.  If set either ename:XR_KEYBOARD_TRACKING_LOCAL_BIT_FB or ename:XR_KEYBOARD_TRACKING_REMOTE_BIT_FB must also be set.
-xr.fragmented.xml|||indicates the query is for the physically tracked keyboard that may be connected to a separate remote computing device. Mutually exclusive with ename:XR_KEYBOARD_TRACKING_QUERY_LOCAL_BIT_FB.
-xr.fragmented.xml|||line loop; traces the outline of the area the viewer can see.
-xr.fragmented.xml|||polygon buffers for holes in planes can be generated
+XR_ML_spatial_anchors.xml|||Low quality, this anchor can be expected to move significantly.
+XR_ML_spatial_anchors.xml|||Medium quality, this anchor may move slightly.
+XR_FB_passthrough.xml|||Non-recoverable error has occurred. A device reboot or a firmware update may be required.
+XR_EXT_performance_settings.xml|||Notifies that the sub-domain has reached a critical level with significant performance degradation. The application should take drastic mitigation action
+XR_EXT_performance_settings.xml|||Notifies that the sub-domain has reached an early warning level where the application should start proactive mitigation actions with the goal to return to the ename:XR_PERF_SETTINGS_NOTIF_LEVEL_NORMAL_EXT level
+XR_ML_spatial_anchors.xml|||Operation failed because the space referenced cannot be located.
+XR_ML_marker_understanding.xml|||Optimized for accuracy. Use this profile to optimize for accurate marker poses. This can cause increased load on the compute.
+XR_ML_marker_understanding.xml|||Optimized for speed. Use this profile to reduce the compute load and increase detection/tracker speed. This can result in low accuracy poses.
+XR_EXT_spatial_persistence.xml|||Provides the application with read-only access (i.e. application cannot modify the store associated with this scope) to spatial entities persisted and managed by the system. The application can: use the UUID in the persistence component for this scope to correlate entities across spatial contexts and device reboots.
+XR_BD_facial_simulation.xml|||Results in the same output as the `Default` mode, furthermore, runtime can provide a precise result by using the audio input.
+XR_BD_spatial_sensing.xml|||Semantic label of opening, usually refers to a space that something or someone can pass through.
+XR_BD_spatial_sensing.xml|||Semantic label of sofa, usually refers to a seat that multiple people can sit on.
+XR_ML_localization_map.xml|||The confidence is fair, current environmental conditions may adversely affect localization.
+XR_ML_localization_map.xml|||The confidence is high, persistent content should be stable.
+XR_FB_composition_layer_image_layout.xml|||The coordinate origin of the swapchain image must be considered to be flipped vertically.
+XR_META_environment_raycast.xml|||The hit point cannot be determined because it lies outside of the field of view.
+XR_META_environment_raycast.xml|||The intersection with the environment is found, but the hit orientation cannot be determined.
+XR_ML_localization_map.xml|||The map localization service cannot export cloud based maps.
+XR_FB_passthrough.xml|||The system can show passthrough with realistic colors. ename:XR_PASSTHROUGH_CAPABILITY_BIT_FB must: be set if ename:XR_PASSTHROUGH_CAPABILITY_COLOR_BIT_FB is set.
+XR_FB_triangle_mesh.xml|||The triangle mesh is mutable (can be modified after it is created).
+XR_BD_body_tracking_auxiliary_metrics.xml|||The user of the tracker may have been changed.
+XR_META_hand_tracking_wide_motion_mode2.xml|||This data source value indicates that the hand tracking system should use wide motion mode inference to provide hand poses when the hands are not directly visible to the tracking cameras
+XR_ANDROID_trackables_image.xml|||This mode should be used for images that are known to be static or semi-static. This mode leads to less power consumption in comparison to the dynamic mode. If a static image is being moved, it will be updated with a much higher latency than using the dynamic mode.
+XR_META_body_tracking_fidelity.xml|||This value indicates that the body tracking runtime uses a simpler algorithm or less input to estimate the body pose in a way that trades off pose quality for system performance. For example, low fidelity may not accurately track a user's elbows.
+XR_META_body_tracking_fidelity.xml|||This value indicates that the body tracking runtime uses more advanced algorithms or more inputs to estimate the body pose. For example high fidelity may track a user's elbows.
+XR_FB_triangle_mesh.xml|||Winding order is unknown and the runtime cannot make any assumptions on the triangle orientation
+XR_KHR_visibility_mask.xml|||exclusive mesh; indicates that which the viewer cannot see.
+XR_FB_face_tracking2.xml|||face tracking uses visual data to estimate expressions. Face tracking may use audio to further improve the quality of face tracking.
+XR_KHR_visibility_mask.xml|||inclusive mesh; indicates strictly that which the viewer can see.
+XR_FB_keyboard_tracking.xml|||indicates that the system has a physically tracked keyboard to report.  If not set then no other bits should be considered to be valid or meaningful.  If set either ename:XR_KEYBOARD_TRACKING_LOCAL_BIT_FB or ename:XR_KEYBOARD_TRACKING_REMOTE_BIT_FB must also be set.
+XR_FB_keyboard_tracking.xml|||indicates the query is for the physically tracked keyboard that may be connected to a separate remote computing device. Mutually exclusive with ename:XR_KEYBOARD_TRACKING_QUERY_LOCAL_BIT_FB.
+XR_KHR_visibility_mask.xml|||line loop; traces the outline of the area the viewer can see.
+XR_EXT_plane_detection.xml|||polygon buffers for holes in planes can be generated
