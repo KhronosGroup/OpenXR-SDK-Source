@@ -28,8 +28,14 @@ RUNTIME_FAILURE = "XR_ERROR_RUNTIME_FAILURE"
 UNSUPPORTED = "XR_ERROR_FUNCTION_UNSUPPORTED"
 TWO_CALL_STRING_NAME = "buffer"
 
-CAPACITY_INPUT_RE = re.compile(r'(?P<itemname>[a-z]*)CapacityInput')
-COUNT_OUTPUT_RE = re.compile(r'(?P<itemname>[a-z]*)CountOutput')
+CAPACITY_INPUT_RE = re.compile(
+    r'(?P<itemname>[a-z][a-zA-Z0-9]*)CapacityInput$'
+)
+COUNT_OUTPUT_RE = re.compile(r'(?P<itemname>[a-z][a-zA-Z0-9]*)CountOutput$')
+MISNAMED_TWO_CALL_PARAM_RE = re.compile(
+    r'.*(InputCapacity|CapacityOutput|OutputCapacity'
+    r'|OutputCount|CountInput|InputCount)$'
+)
 
 _CREATE_PREFIXES = {
     "xrCreate",
@@ -123,8 +129,37 @@ def get_extension_vendor(extname):
 def pluralize(s):
     if s.endswith('y'):
         return f"{s[:-1]}ies"
+    if s.endswith('ex'):
+        return f'{s[:-2]}ices'
+    if s.endswith('child'):
+        return f'{s}ren'
     return f"{s}s"
 
+def apply_extended_return_codes(reg):
+    """Apply return codes from <extend type="command"> tags to commands in reg.cmddict."""
+    features = [
+        f for f in reg.reg.findall('feature')
+        if 'openxr' in f.get('api', 'openxr').split(',')
+    ]
+    extensions = [
+        ext for ext in reg.extensions
+        if 'openxr' in ext.get('supported', '').split(',')
+    ]
+    for container in features + extensions:
+        for extend_elem in container.findall('./require/extend[@type="command"]'):
+            cmd_name = extend_elem.get('name')
+            if not cmd_name or cmd_name not in reg.cmddict:
+                continue
+            cmd_elem = reg.cmddict[cmd_name].elem
+            for attr in ('successcodes', 'errorcodes'):
+                ext_codes = extend_elem.get(attr)
+                if ext_codes:
+                    prev = cmd_elem.get(attr)
+                    prev_list = prev.split(',') if prev else []
+                    prev_set = set(prev_list)
+                    additions = [c for c in ext_codes.split(',') if c and c not in prev_set]
+                    if additions:
+                        cmd_elem.set(attr, ','.join(prev_list + additions))
 
 class EntityDatabase(OrigEntityDatabase):
 
@@ -134,13 +169,14 @@ class EntityDatabase(OrigEntityDatabase):
         # and it provides file line info which is useful in messages.
         try:
             import lxml.etree as etree
+            registryFile = str(SPECIFICATION_DIR / 'registry/xr.xml')
+            registry = Registry()
+            registry.filename = registryFile
+            registry.loadElementTree(etree.parse(registryFile))
         except ImportError:
-            return super().makeRegistry()
+            registry = super().makeRegistry()
 
-        registryFile = str(SPECIFICATION_DIR / 'registry/xr.xml')
-        registry = Registry()
-        registry.filename = registryFile
-        registry.loadElementTree(etree.parse(registryFile))
+        apply_extended_return_codes(registry)
         return registry
 
 
@@ -233,6 +269,21 @@ class Checker(XMLChecker):
             ),
             "XrSpatialCapabilityFeatureEXT": (
                 "Got an enum whose name does not match the pattern: the type is XrSpatialCapabilityFeatureEXT which would cause values to start with XR_SPATIAL_CAPABILITY_FEATURE_ but got a different longest common prefix XR_SPATIAL_CAPABILITY_FEATURE_MARKER_TRACKING_",
+            ),
+            # Legacy commands in xr.xml that predate two-call naming checks
+            'xrGetSerializedSceneFragmentDataMSFT': (
+                (
+                    'Apparent two-call-idiom call missing a *CapacityInput'
+                    ' parameter'
+                ),
+                'Apparent two-call-idiom call missing a *CountOutput parameter',
+            ),
+            'xrEnumerateSupportedSemanticLabelSetsANDROID': (
+                (
+                    'Apparent two-call-idiom call missing a *CapacityInput'
+                    ' parameter'
+                ),
+                'Apparent two-call-idiom call missing a *CountOutput parameter',
             )
         }
 
@@ -554,9 +605,77 @@ class Checker(XMLChecker):
                     self.record_error('Two-call-idiom call has two-length array parameter', param_name,
                                       'that is not named "buffer"')
 
+    def is_apparent_two_call_command(self, params):
+        """Return True if params match two-call naming or signature."""
+        param_by_name = {getElemName(p): p for p in params}
+        has_uint32_ptr_out = False
+        for param_name, param_elem in param_by_name.items():
+            # 1. Lexical check: match canonical suffixes (*CapacityInput,
+            # *CountOutput), inverted suffixes (e.g. *InputCapacity,
+            # *OutputCount), or any '*Capacity*' name (OpenXR reserves
+            # 'Capacity' for two-call inputs; regular lengths use 'Size' or
+            # 'Count'). Also catches commands where @len was omitted.
+            if (
+                COUNT_OUTPUT_RE.match(param_name)
+                or CAPACITY_INPUT_RE.match(param_name)
+                or MISNAMED_TWO_CALL_PARAM_RE.match(param_name)
+                or 'Capacity' in param_name
+            ):
+                return True
+
+            # Track whether the command has a scalar non-const uint32_t*
+            # parameter (a candidate count-output pointer for Pass 2 below).
+            is_const = (param_elem.text or '').strip().startswith('const')
+            if (
+                param_elem.get('len') is None
+                and getElemType(param_elem) == 'uint32_t'
+                and not is_const
+            ):
+                type_elem = param_elem.find('type')
+                if type_elem is not None:
+                    if (type_elem.tail or '').strip().endswith('*'):
+                        has_uint32_ptr_out = True
+
+        # 2. Structural check: detect two-call commands even when neither
+        # parameter name contains 'Capacity' or 'Count' (e.g. countInput /
+        # readOutput) by looking for a two-call output array parameter.
+        for param_elem in params:
+            # Output array/buffer must be a pointer to non-const.
+            if (param_elem.text or '').strip().startswith('const'):
+                continue
+            type_elem = param_elem.find('type')
+            if type_elem is None:
+                continue
+            if not (type_elem.tail or '').strip().endswith('*'):
+                continue
+
+            # Its @len attribute's first token must name another parameter in
+            # the same command (e.g. len="itemCapacityInput" or
+            # len="bufferCapacityInput,null-terminated").
+            length = LengthEntry.parse_len_from_param(param_elem)
+            if not length or not length[0].other_param_name:
+                continue
+            len_param = param_by_name.get(length[0].other_param_name)
+            if len_param is None:
+                continue
+
+            # Distinguish two-call arrays from 1-call fixed-count arrays
+            # (such as xrGetSubmeshDataANDROID or xrLocateSpatialContainerViewsEXT,
+            # which have mandatory counts/arrays and no uint32_t* count output):
+            # in a two-call command, either the array/capacity is optional="true"
+            # (for the first 0/NULL query call) or a uint32_t* count output exists.
+            if (
+                param_elem.get('optional') == 'true'
+                or len_param.get('optional') == 'true'
+                or has_uint32_ptr_out
+            ):
+                return True
+        return False
+
     def check_two_call_command(self, name, info, params):
         """Check a two-call-idiom command."""
         named_params = [(getElemName(p), p) for p in params]
+        param_names = {param_name for param_name, _ in named_params}
 
         # Find the three important parameters
         capacity_input_param_name = None
@@ -579,10 +698,21 @@ class Checker(XMLChecker):
                 continue
 
             # Try detecting the output array using its length field
-            if capacity_input_param_name:
-                length = LengthEntry.parse_len_from_param(param_elem)
-                if length and length[0].other_param_name == capacity_input_param_name:
-                    array_param_name = param_name
+            length = LengthEntry.parse_len_from_param(param_elem)
+            if not length:
+                continue
+            other_name = length[0].other_param_name
+            is_const = (param_elem.text or '').strip().startswith('const')
+            matches_capacity = (
+                capacity_input_param_name
+                and other_name == capacity_input_param_name
+            )
+            if matches_capacity or (
+                not capacity_input_param_name
+                and other_name in param_names
+                and not is_const
+            ):
+                array_param_name = param_name
 
         if not capacity_input_param_name:
             self.record_error('Apparent two-call-idiom call missing a *CapacityInput parameter')
@@ -631,11 +761,8 @@ class Checker(XMLChecker):
                 self.record_error("Got a function that returned", return_type,
                                   "instead of XrResult - some scripts/software assume all functions return XrResult!")
         params = info.elem.findall('./param')
-        for p in params:
-            param_name = getElemName(p)
-            if COUNT_OUTPUT_RE.match(param_name) or CAPACITY_INPUT_RE.match(param_name):
-                self.check_two_call_command(name, info, params)
-                break
+        if self.is_apparent_two_call_command(params):
+            self.check_two_call_command(name, info, params)
 
         return_type = info.elem.find('proto/type')
         if self.conventions.requires_error_validation(return_type):

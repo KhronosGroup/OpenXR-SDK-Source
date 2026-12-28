@@ -437,7 +437,7 @@ the registry, as described in <<windows-manifest-registry-usage>>:
 
 * A non-zero value may be used if the runtime wants to disable itself from
   enumeration (for example, if hardware configuration, or first time setup
-  hasn't been run by the user yet).
+  has not been run by the user yet).
 
 For instance, the OpenXR 1.x runtime used as an example in section
 <<windows-active-runtime-location>> would add a `DWORD` value in:

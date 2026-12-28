@@ -183,7 +183,6 @@ Platform headers / declarations
 
 #define OPENGL_VERSION_MAJOR 4
 #define OPENGL_VERSION_MINOR 5
-#define OPENGLES_VERSION_MAJOR 3
 #define GLSL_VERSION "430"
 #define SPIRV_VERSION "99"
 #define USE_SYNC_OBJECT 0  // 0 = GLsync, 1 = EGLSyncKHR, 2 = storage buffer
@@ -323,7 +322,6 @@ CGLError CGLUpdateContext(CGLContextObj ctx);
 
 #define OPENGL_VERSION_MAJOR 3
 #define OPENGL_VERSION_MINOR 2
-#define OPENGLES_VERSION_MAJOR 3
 #define GLSL_VERSION "320 es"
 #define SPIRV_VERSION "99"
 #define USE_SYNC_OBJECT 1  // 0 = GLsync, 1 = EGLSyncKHR, 2 = storage buffer
@@ -353,9 +351,8 @@ typedef struct {
 
 #endif
 
-#ifdef XR_USE_PLATFORM_EGL
 #include <glad/egl.h>
-#endif
+#define OPENGLES_VERSION_MAJOR 3
 
 /*
 ================================
@@ -531,10 +528,8 @@ typedef struct ksGpuLimits {
 typedef struct {
     const ksGpuDevice *device;
 
-#if defined(XR_USE_PLATFORM_EGL)
     EGLDisplay dpy;
     EGLContext ctx;
-#endif
 
 #if defined(OS_WINDOWS)
     HDC hDC;
@@ -698,13 +693,14 @@ bool ksGpuWindow_Create(ksGpuWindow *window, ksDriverInstance *instance, const k
                         ksGpuSurfaceColorFormat colorFormat, ksGpuSurfaceDepthFormat depthFormat, ksGpuSampleCount sampleCount,
                         int width, int height, bool fullscreen);
 
-#if defined(XR_USE_PLATFORM_EGL)
+enum ksGpuEglApi {
+    KS_GPU_EGL_API_OPENGL,
+    KS_GPU_EGL_API_OPENGL_ES,
+};
 
 bool ksGpuWindow_CreateEGL(ksGpuWindow *window, ksDriverInstance *instance, const ksGpuQueueInfo *queueInfo, int queueIndex,
                            ksGpuSurfaceColorFormat colorFormat, ksGpuSurfaceDepthFormat depthFormat, ksGpuSampleCount sampleCount,
-                           int width, int height, bool fullscreen);
-
-#endif  // defined(XR_USE_PLATFORM_EGL)
+                           int width, int height, bool fullscreen, enum ksGpuEglApi api);
 
 void ksGpuWindow_Destroy(ksGpuWindow *window);
 

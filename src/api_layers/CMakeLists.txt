@@ -172,6 +172,7 @@ unset(GENERATED_DEPENDS)
 add_library(
     XrApiLayer_core_validation MODULE
     core_validation.cpp
+    layer_utils.cpp
     ${PROJECT_SOURCE_DIR}/src/common/hex_and_handles.h
     ${PROJECT_SOURCE_DIR}/src/common/object_info.cpp
     ${PROJECT_SOURCE_DIR}/src/common/object_info.h
@@ -229,29 +230,39 @@ if(BUILD_WITH_WAYLAND_HEADERS)
     )
 endif()
 
-if(WIN32)
-    # Windows api_dump-specific information
-    target_compile_definitions(
-        XrApiLayer_api_dump PRIVATE _CRT_SECURE_NO_WARNINGS
-    )
-    # Turn off transitional "changed behavior" warning message for Visual Studio versions prior to 2015.
-    # The changed behavior is that constructor initializers are now fixed to clear the struct members.
+if(MSVC)
     target_compile_options(
         XrApiLayer_api_dump
         PRIVATE
-            "$<$<AND:$<CXX_COMPILER_ID:MSVC>,$<VERSION_LESS:$<CXX_COMPILER_VERSION>,19>>:/wd4351>"
+            # nonstandard extension used: nameless struct/union
+            /wd4201
+            # conversion: possible loss of data
+            /wd4244
+            # conversion to 'const void *' of greater size
+            /wd4312
+            # declaration hides function parameter
+            /wd4457
     )
 
-    # Windows core_validation-specific information
-    target_compile_definitions(
-        XrApiLayer_core_validation PRIVATE _CRT_SECURE_NO_WARNINGS
-    )
-    # Turn off transitional "changed behavior" warning message for Visual Studio versions prior to 2015.
-    # The changed behavior is that constructor initializers are now fixed to clear the struct members.
     target_compile_options(
         XrApiLayer_core_validation
         PRIVATE
-            "$<$<AND:$<CXX_COMPILER_ID:MSVC>,$<VERSION_LESS:$<CXX_COMPILER_VERSION>,19>>:/wd4351>"
+            # switch statement contains 'default' but no 'case' labels
+            /wd4065
+            # unreferenced formal parameter
+            /wd4100
+            # local variable is initialized but not referenced
+            /wd4189
+            # nonstandard extension used: nameless struct/union
+            /wd4201
+            # conversion: possible loss of data
+            /wd4244
+            # declaration hides previous local declaration
+            /wd4456
+            # declaration hides class member
+            /wd4458
+            # unreachable code
+            /wd4702
     )
 endif()
 

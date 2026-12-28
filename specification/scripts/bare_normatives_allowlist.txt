@@ -210,7 +210,7 @@ fb_color_space.adoc|||An application may inspect the native color space of the s
 fb_color_space.adoc|||Application developers may desire to specify the color space in which they
 fb_color_space.adoc|||XR devices may use a color space that is different from many monitors used
 fb_composition_layer_depth_test.adoc|||For projection layers, this can be supplied via the
-fb_composition_layer_depth_test.adoc|||To specify that a layer should be depth tested, a
+fb_composition_layer_depth_test.adoc|||To specify that a layer should be depth tested, an
 fb_composition_layer_image_layout.adoc|||  coordinate origin must be considered flipped vertically.
 fb_composition_layer_secure_content.adoc|||indicate a composition layer contains secure content and must not be written
 fb_composition_layer_secure_content.adoc|||layer type has secure content and whether it must be completely excluded
@@ -225,7 +225,7 @@ fb_face_tracking2.adoc|||** **Resolved.** We expect that all applications should
 fb_face_tracking2.adoc|||In this scenario, pname:weightCount and pname:confidenceCount can be set to
 fb_foveation.adoc|||* An application to create swapchains that can support foveation for its
 fb_foveation.adoc|||specific HMDs, application developers may request and use available
-fb_haptic_amplitude_envelope.adoc|||An application can trigger an amplitude envelope haptic effect by creating a
+fb_haptic_amplitude_envelope.adoc|||An application can trigger an amplitude envelope haptic effect by creating
 fb_haptic_pcm.adoc|||  can play a haptic effect
 fb_haptic_pcm.adoc|||A device can be invalid if the runtime does not find any device (which can
 fb_haptic_pcm.adoc|||If the application does not want any resampling to occur, then it can use
@@ -339,11 +339,6 @@ htcx_vive_tracker_interaction.adoc|||HTC VIVE Tracker is a generic tracked devic
 htcx_vive_tracker_interaction.adoc|||It can also be attached to any other devices the user wants to track and
 htcx_vive_tracker_interaction.adoc|||The role path and persistent path of this tracker can be retrieved with this
 input.adoc|||  If pname:subactionPaths is NULL, this parameter must be 0.
-input.adoc|||  The action can be passed to flink:xrApplyHapticFeedback to send a haptic
-input.adoc|||  The action can be passed to flink:xrGetActionStateBoolean to retrieve a
-input.adoc|||  The action can be passed to flink:xrGetActionStateFloat to retrieve a
-input.adoc|||  The action can be passed to flink:xrGetActionStateVector2f to retrieve a
-input.adoc|||  The action can be passed to flink:xrCreateActionSpace to create a space.
 input.adoc|||  This parameter can be combined with pname:currentState to detect rising
 input.adoc|||  This string should be in the system's current active locale.
 input.adoc|||  This string should be presented in the system's current active locale.
@@ -601,7 +596,7 @@ oculus_android_session_state_enable.adoc|||Some OpenXR runtimes may require this
 oculus_android_session_state_enable.adoc|||The application should not wait to receive the ename:XR_SESSION_STATE_READY
 oculus_android_session_state_enable.adoc|||These two life cycles may interleave in complex ways.
 oculus_audio_device_guid.adoc|||  If these commands were to be reimplemented, `Oculus` should be replaced by
-oculus_audio_device_guid.adoc|||  If these commands were to be reimplemented, they should also pass a
+oculus_audio_device_guid.adoc|||  If these commands were to be reimplemented, they should also pass an
 oculus_audio_device_guid.adoc|||On Windows, there may be multiple audio devices available on the system.
 rendering.adoc|||  This is the typical mode for VR experiences, although this mode can also
 rendering.adoc|||  with an additive display, although this mode can also be supported on
@@ -721,6 +716,7 @@ varjo_composition_layer_depth_test.adoc|||Layers can now provide depth informati
 varjo_composition_layer_depth_test.adoc|||Mixed reality applications may want to show hands on top of the rendered VR
 varjo_composition_layer_depth_test.adoc|||Overall, composition should be performed in the following way:
 varjo_composition_layer_depth_test.adoc|||which can be chained to slink:XrCompositionLayerProjection in order to
+varjo_environment_depth_estimation.adoc|||Toggling depth estimation is an asynchronous operation and the feature may:
 varjo_environment_depth_estimation.adoc|||  functionality should be activated.
 varjo_environment_depth_estimation.adoc|||// Khronos may elect to exercise its Copyright  license to incorporate this submission into
 varjo_environment_depth_estimation.adoc|||Function can be called immediately after the session is created.
@@ -784,6 +780,11 @@ XR_EXT_spatial_persistence.xml|||Provides the application with read-only access 
 XR_BD_facial_simulation.xml|||Results in the same output as the `Default` mode, furthermore, runtime can provide a precise result by using the audio input.
 XR_BD_spatial_sensing.xml|||Semantic label of opening, usually refers to a space that something or someone can pass through.
 XR_BD_spatial_sensing.xml|||Semantic label of sofa, usually refers to a seat that multiple people can sit on.
+xr.fragmented.xml|||The action can be passed to flink:xrApplyHapticFeedback to send a haptic event to the runtime.
+xr.fragmented.xml|||The action can be passed to flink:xrCreateActionSpace to create a space.
+xr.fragmented.xml|||The action can be passed to flink:xrGetActionStateBoolean to retrieve a boolean value.
+xr.fragmented.xml|||The action can be passed to flink:xrGetActionStateFloat to retrieve a float value.
+xr.fragmented.xml|||The action can be passed to flink:xrGetActionStateVector2f to retrieve a 2D float vector.
 XR_ML_localization_map.xml|||The confidence is fair, current environmental conditions may adversely affect localization.
 XR_ML_localization_map.xml|||The confidence is high, persistent content should be stable.
 XR_FB_composition_layer_image_layout.xml|||The coordinate origin of the swapchain image must be considered to be flipped vertically.

@@ -46,17 +46,6 @@ if(XR_USE_GRAPHICS_API_VULKAN)
     target_include_directories(XrApiLayer_test PRIVATE ${Vulkan_INCLUDE_DIRS})
 endif()
 
-if(CMAKE_SYSTEM_NAME STREQUAL "Windows")
-    target_compile_definitions(XrApiLayer_test PRIVATE _CRT_SECURE_NO_WARNINGS)
-    # Turn off transitional "changed behavior" warning message for Visual Studio versions prior to 2015.
-    # The changed behavior is that constructor initializers are now fixed to clear the struct members.
-    target_compile_options(
-        XrApiLayer_test
-        PRIVATE
-            "$<$<AND:$<CXX_COMPILER_ID:MSVC>,$<VERSION_LESS:$<CXX_COMPILER_VERSION>,19>>:/wd4351>"
-    )
-endif()
-
 # Dynamic Library:
 #  - Make build depend on the module definition/version script/export map
 #  - Add the linker flag (except windows)

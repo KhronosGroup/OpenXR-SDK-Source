@@ -696,10 +696,15 @@ class OutputGenerator:
 
         # Break the group name into prefix and suffix portions for range
         # enum generation
-        expandName = re.sub(r'([0-9]+|[a-z_])([A-Z0-9])', r'\1_\2', groupName).upper()
+        expandName = re.sub(r'''(?x)
+            (?<=[a-z])(?=[A-Z]|[0-9]+D(?![a-z])) | # Semantic_Label, Bounded_2D
+            (?<=[0-9])(?!D(?![a-z]))(?=[A-Z])    | # Set2_FB, Label2_EXT
+            (?<=[0-9]D)(?=[A-Z])                 | # 2D_List
+            (?<=[A-Z])(?=[A-Z][a-z])               # QR_Code
+            ''', '_', groupName).upper()
         expandPrefix = expandName
         expandSuffix = ''
-        expandSuffixMatch = re.search(r'[A-Z][A-Z]+$', groupName)
+        expandSuffixMatch = re.search(r'(?!(?<=[0-9])D)[A-Z][A-Z]+(?:X[0-9]+)?$', groupName)
         if expandSuffixMatch:
             expandSuffix = f"_{expandSuffixMatch.group()}"
             # Strip off the suffix from the prefix

@@ -67,8 +67,9 @@ A note about `common_config.h.in`: The supplied CMake build system defines
 `OPENXR_HAVE_COMMON_CONFIG` to indicate that the source should include
 `common_config.h`.
 
-If you aren't using the supplied CMake build system, you will need to either
-generate the header yourself (preferred), or supply equivalent definitions:
+If you are not using the supplied CMake build system, you will need to
+either generate the header yourself (preferred), or supply equivalent
+definitions:
 
 * Define `HAVE_SECURE_GETENV` on systems where `secure_getenv` is available.
 * Define `HAVE_{dunder}SECURE_GETENV` on systems where
@@ -193,8 +194,8 @@ In order to simplify the file management, especially with regards to loading
 JSON manifest files or finding dynamic library files, the pass:[C++]17
 `<filesystem>` library is used.
 
-Direct use of it is confined to `filesystem_utils.cpp`, which wraps it in the
-`FileSysUtils*` functions declared in `filesystem_utils.hpp`.
+Direct use of it is confined to `filesystem_utils.cpp`, which wraps it in
+the `FileSysUtils*` functions declared in `filesystem_utils.hpp`.
 Code elsewhere in the loader should: call those functions rather than using
 `std::filesystem` directly.
 

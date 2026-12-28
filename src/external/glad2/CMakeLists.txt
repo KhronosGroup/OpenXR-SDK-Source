@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-add_library(openxr-glad-loader STATIC src/gl.c)
+add_library(openxr-glad-loader STATIC src/gl.c src/egl.c)
 add_sanitizers(openxr-glad-loader)
 target_include_directories(openxr-glad-loader PUBLIC include)
 target_link_libraries(openxr-glad-loader PRIVATE ${CMAKE_DL_LIBS})
@@ -14,33 +14,26 @@ if(WIN32)
     target_sources(
         openxr-glad-loader PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src/wgl.c
     )
-else()
-    target_sources(
-        openxr-glad-loader PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src/egl.c
-    )
-endif()
-
-if(WIN32 AND OPENGL_FOUND)
-    if(TARGET OpenGL::OpenGL)
-        target_link_libraries(openxr-glad-loader PUBLIC OpenGL::OpenGL)
-    elseif(TARGET OpenGL::GL)
-        target_link_libraries(openxr-glad-loader PUBLIC OpenGL::GL)
-    else()
-        target_link_libraries(openxr-glad-loader PUBLIC ${OPENGL_LIBRARIES})
+    if(OPENGL_FOUND)
+        if(TARGET OpenGL::OpenGL)
+            target_link_libraries(openxr-glad-loader PUBLIC OpenGL::OpenGL)
+        elseif(TARGET OpenGL::GL)
+            target_link_libraries(openxr-glad-loader PUBLIC OpenGL::GL)
+        else()
+            target_link_libraries(openxr-glad-loader PUBLIC ${OPENGL_LIBRARIES})
+        endif()
     endif()
 endif()
 
-if(ANDROID)
-    target_compile_definitions(openxr-glad-loader PUBLIC GLAD_GLES2)
-endif()
-
 if(NOT WIN32
-   AND NOT ANDROID
    AND NOT APPLE
 )
-    target_sources(
-        openxr-glad-loader PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src/glx.c
-    )
+    target_compile_definitions(openxr-glad-loader PUBLIC GLAD_GLES2)
+    if (NOT ANDROID)
+        target_sources(
+            openxr-glad-loader PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src/glx.c
+        )
+    endif()
 endif()
 
 file(GLOB_RECURSE EXTERNAL_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/src/*.c)

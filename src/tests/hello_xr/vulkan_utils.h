@@ -297,15 +297,10 @@ struct CmdBuffer {
 
         XRC_CHECK_THROW(state == CmdBufferState::Executing);
 
-        const uint32_t timeoutNs = 1 * 1000 * 1000 * 1000;
-        for (int i = 0; i < 5; ++i) {
-            auto res = vkWaitForFences(m_vkDevice, 1, &execFence, VK_TRUE, timeoutNs);
-            if (res == VK_SUCCESS) {
-                // Buffer can be executed multiple times...
-                SetState(CmdBufferState::Executable);
-                return true;
-            }
-            // Log::Write(Log::Level::Info, "Waiting for CmdBuffer fence timed out, retrying...");
+        auto res = vkWaitForFences(m_vkDevice, 1, &execFence, VK_TRUE, UINT64_MAX);
+        if (res == VK_SUCCESS) {
+            SetState(CmdBufferState::Executable);
+            return true;
         }
 
         return false;

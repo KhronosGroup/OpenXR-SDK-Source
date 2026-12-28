@@ -21,7 +21,7 @@ stages:
       - job: loader_docs
         pool:
           vmImage: "ubuntu-latest"
-        container: khronosgroup/docker-images:openxr.20260415@sha256:800fd68bd1b16b426555158f4aa06b2ef1c150fba922d7a11361fc85f6ba0bcd
+        container: khronosgroup/docker-images:openxr.20261118.3@sha256:c2131f4499bef3ac296a7f6af940ec0f1dc11ca3564fd81da1627043fac500b0
         steps:
           - script: make loader
             workingDirectory: specification
@@ -34,7 +34,7 @@ stages:
       - job: archive
         pool:
           vmImage: "ubuntu-latest"
-        container: khronosgroup/docker-images:openxr.20260415@sha256:800fd68bd1b16b426555158f4aa06b2ef1c150fba922d7a11361fc85f6ba0bcd
+        container: khronosgroup/docker-images:openxr.20261118.3@sha256:c2131f4499bef3ac296a7f6af940ec0f1dc11ca3564fd81da1627043fac500b0
         steps:
           - script: make loader
             workingDirectory: specification
@@ -62,7 +62,7 @@ stages:
               presentationBackend: wayland
         pool:
           vmImage: "ubuntu-latest"
-        container: khronosgroup/docker-images:openxr-pregenerated-sdk.20240924@sha256:5ddce09400cc7e17a81e65a0e7e2c26376f21e0844a6cf932270c2955213eef6
+        container: khronosgroup/docker-images:openxr-pregenerated-sdk.20261026@sha256:a247fe783a588e86c5aac09b388daabfe0f4bfa29a7c40047e9cdba4ae623da4
         # container: sha256:845e19e59f22c29fedc33dcaa4f3c5f8aa44e367283ef955c7549239cf9a46d2
         steps:
           - task: DownloadPipelineArtifact@2

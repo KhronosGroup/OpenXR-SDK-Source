@@ -57,19 +57,19 @@ static XrPosef Identity() {
 }  // namespace Math
 
 std::vector<Cube> unscaledDuckCubes{// body
-                                    {XrPosef{Math::Quatf::Identity(), {0.00, -0.2, 0.0}}, XrVector3f{0.6f, 0.5f, 0.8f}},
+                                    {XrPosef{Math::Quatf::Identity(), {0.f, -0.2f, 0.f}}, XrVector3f{0.6f, 0.5f, 0.8f}},
                                     // head
-                                    {XrPosef{Math::Quatf::Identity(), {0.00, 0.15, 0.4}}, XrVector3f{0.35f, 0.25f, 0.35f}},
+                                    {XrPosef{Math::Quatf::Identity(), {0.f, 0.15f, 0.4f}}, XrVector3f{0.35f, 0.25f, 0.35f}},
                                     // wings
-                                    {XrPosef{Math::Quatf::Identity(), {0.3, -0.2, 0.0}}, XrVector3f{0.15f, 0.20f, 0.30f}},
-                                    {XrPosef{Math::Quatf::Identity(), {-0.3, -0.2, 0.0}}, XrVector3f{0.15f, 0.20f, 0.30f}},
+                                    {XrPosef{Math::Quatf::Identity(), {0.3f, -0.2f, 0.f}}, XrVector3f{0.15f, 0.20f, 0.30f}},
+                                    {XrPosef{Math::Quatf::Identity(), {-0.3f, -0.2f, 0.f}}, XrVector3f{0.15f, 0.20f, 0.30f}},
                                     // tail
-                                    {XrPosef{Math::Quatf::Identity(), {0.0, 0.02, -0.38}}, XrVector3f{0.20f, 0.20f, 0.15f}},
+                                    {XrPosef{Math::Quatf::Identity(), {0.f, 0.02f, -0.38f}}, XrVector3f{0.20f, 0.20f, 0.15f}},
                                     // eyes
-                                    {XrPosef{Math::Quatf::Identity(), {0.1, 0.2, 0.55}}, XrVector3f{0.1f, 0.1f, 0.1f}},
-                                    {XrPosef{Math::Quatf::Identity(), {-0.1, 0.2, 0.55}}, XrVector3f{0.1f, 0.1f, 0.1f}},
+                                    {XrPosef{Math::Quatf::Identity(), {0.1f, 0.2f, 0.55f}}, XrVector3f{0.1f, 0.1f, 0.1f}},
+                                    {XrPosef{Math::Quatf::Identity(), {-0.1f, 0.2f, 0.55f}}, XrVector3f{0.1f, 0.1f, 0.1f}},
                                     // beak
-                                    {XrPosef{Math::Quatf::Identity(), {0.0, 0.1, 0.55}}, XrVector3f{0.18f, 0.05f, 0.35f}}};
+                                    {XrPosef{Math::Quatf::Identity(), {0.0f, 0.1f, 0.55f}}, XrVector3f{0.18f, 0.05f, 0.35f}}};
 
 static inline std::vector<Cube> scaledDuckCubes(float scale) {
     std::vector<Cube> scaledCubes;

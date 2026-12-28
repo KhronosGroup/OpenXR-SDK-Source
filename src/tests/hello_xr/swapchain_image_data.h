@@ -292,6 +292,7 @@ class SwapchainImageDataMap {
     /// Take ownership of @p data, and add every swapchain image in @p data
     /// to our internal map of base pointers to image data and index.
     void Adopt(std::unique_ptr<SwapchainImageData>&& data) {
+        std::scoped_lock lock(m_mutex);
         const auto size = data->GetCapacity();
         for (uint32_t colorImageIndex = 0; colorImageIndex < size; ++colorImageIndex) {
             // Map every swapchainImage base pointer to this typed pointer
@@ -305,6 +306,7 @@ class SwapchainImageDataMap {
     std::pair<SwapchainImageData*, uint32_t> GetDataAndIndexFromBasePointer(const XrSwapchainImageBaseHeader* basePointer) const {
         std::pair<SwapchainImageData*, uint32_t> ret{};
 
+        std::scoped_lock lock(m_mutex);
         auto it = m_swapchainImageDataMap.find(basePointer);
         if (it != m_swapchainImageDataMap.end()) {
             ret = it->second;
@@ -314,19 +316,25 @@ class SwapchainImageDataMap {
 
     /// Call Reset on all known SwapchainImageData, then clear internal storage.
     void Reset() {
+        std::scoped_lock lock(m_mutex);
         for (auto& imageData : m_imageDatas) {
             imageData->Reset();
         }
-        Clear();
+        m_swapchainImageDataMap.clear();
+        m_imageDatas.clear();
     }
 
     /// Empty internal containers, without first calling reset on their contents.
     void Clear() {
+        std::scoped_lock lock(m_mutex);
         m_swapchainImageDataMap.clear();
         m_imageDatas.clear();
     }
 
    private:
+    /// Guards both containers, so the graphics plugin can be used from several threads.
+    mutable std::mutex m_mutex;
+
     /// Owns the image data, placed in order of adoption.
     std::vector<std::unique_ptr<SwapchainImageData>> m_imageDatas;
 

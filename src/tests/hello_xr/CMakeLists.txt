@@ -141,17 +141,6 @@ endif()
 if(WIN32)
     target_link_libraries(hello_xr PRIVATE ole32)
     if(MSVC)
-        target_compile_definitions(hello_xr PRIVATE _CRT_SECURE_NO_WARNINGS)
-        target_compile_options(hello_xr PRIVATE /Zc:wchar_t /Zc:forScope /W4)
-        if(NOT
-           CMAKE_CXX_COMPILER_ID
-           STREQUAL
-           "Clang"
-        )
-            # If actually msvc and not clang-cl
-            target_compile_options(openxr_c_compile_test PRIVATE /WX)
-        endif()
-
         # Right now can't build d3d features on MinGW because of directxcolors, directxmath, etc.
         target_link_libraries(
             hello_xr

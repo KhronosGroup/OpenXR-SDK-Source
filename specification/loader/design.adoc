@@ -399,7 +399,7 @@ static bool LogVerboseMessage(
   * pname:objects an optional array of OpenXR object handles that are
     related to the log message.
 
-It's important to note that these static methods also take care of grabbing
+It is important to note that these static methods also take care of grabbing
 the `LoaderLogger`::fname:GetInstance() and making the appropriate call to
 `LoaderLogger`::pname:LogMessage().
 
@@ -760,7 +760,7 @@ void *LoaderPlatformLibraryGetProcAddr
 If the function succeeds, the returned value will be a valid function
 pointer address.
 If the function fails, it will return NULL.
-A NULL return value could imply that the function simply isn't exported by
+A NULL return value could imply that the function simply is not exported by
 the library, or that an error occurred during the platform call.
 To determine what might have happened, the loader will call the
 fname:LoaderPlatformLibraryGetProcAddrError function:

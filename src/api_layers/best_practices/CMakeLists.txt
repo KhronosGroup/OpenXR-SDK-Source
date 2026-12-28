@@ -44,8 +44,10 @@ unset(GENERATED_DEPENDS)
 
 add_library(
     XrApiLayer_best_practices_validation MODULE
-    layer_utils.cpp
     best_practices_validation.cpp
+    ${PROJECT_SOURCE_DIR}/src/api_layers/layer_utils.cpp
+    ${PROJECT_SOURCE_DIR}/src/common/object_info.cpp
+    ${PROJECT_SOURCE_DIR}/src/common/object_info.h
     # target-specific generated files
     ${BEST_PRACTICES_GENERATED_OUTPUT}
     # Dispatch table
@@ -87,6 +89,7 @@ target_include_directories(
         ${PROJECT_SOURCE_DIR}/src/common
         # for generated dispatch table
         ../..
+        ../
         ${CMAKE_CURRENT_BINARY_DIR}/../..
         # for target-specific generated files
         .
@@ -99,19 +102,12 @@ if(XR_USE_GRAPHICS_API_VULKAN)
     )
 endif()
 
-if(WIN32)
-    # Windows best_practices-specific information
-    target_compile_definitions(
-        XrApiLayer_best_practices_validation PRIVATE _CRT_SECURE_NO_WARNINGS
-    )
-    # Turn off transitional "changed behavior" warning message for Visual Studio versions prior to 2015.
-    # The changed behavior is that constructor initializers are now fixed to clear the struct members.
+if(MSVC)
     target_compile_options(
         XrApiLayer_best_practices_validation
-        PRIVATE
-            "$<$<AND:$<CXX_COMPILER_ID:MSVC>,$<VERSION_LESS:$<CXX_COMPILER_VERSION>,19>>:/wd4351>"
+        PRIVATE # nonstandard extension used: nameless struct/union
+                /wd4201
     )
-
 endif()
 
 # Dynamic Library:

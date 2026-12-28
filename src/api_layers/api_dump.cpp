@@ -534,7 +534,7 @@ XRAPI_ATTR XrResult XRAPI_CALL ApiDumpLayerXrCreateApiLayerInstance(const XrInst
         if (!export_type.empty()) {
             std::string export_type_lower = export_type;
             std::transform(export_type.begin(), export_type.end(), export_type_lower.begin(),
-                           [](unsigned char c) { return std::tolower(c); });
+                           [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
 
             if (export_type_lower == "text") {
                 if (!g_record_info.file_name.empty()) {

@@ -368,7 +368,7 @@ Then it must: enable the extension in `xrCreateInstance`.
 
 If an application fails to determine whether an extension is available, and
 calls `xrCreateInstance` with that extension name in the list, the
-`xrCreateInstance` call will fail if it's not supported.
+`xrCreateInstance` call will fail if it is not supported.
 
 When calling `xrEnumerateInstanceExtensionProperties` with NULL passed in
 for "layerName", the loader discovers and aggregates all extensions from

@@ -16,10 +16,11 @@ helpful to format your fragment as follows:
 
 Note the following aspects:
 
-- Starts with component name ("Loader") and a colon. Skip this if your change
-  affects multiple different components that can't be easily grouped (e.g.
-  Layers can be grouped, but a change affecting hello_xr and the loader can't
-  be.) Component names (formatted correctly) include:
+- Starts with component name ("Loader") and a colon. If your change affects
+  multiple different components that can't be easily grouped (e.g. Layers can
+  be grouped, but a change affecting hello_xr and the loader can't be), start
+  with the kind of change instead, such as "Fix:" or "Improvement:". Component
+  names (formatted correctly) include:
   - Loader
   - Layers (use this if your change affects more than one layer)
   - API Dump Layer

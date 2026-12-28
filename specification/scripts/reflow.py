@@ -228,11 +228,14 @@ class ReflowState:
 
     def vuidAnchor(self, word):
         """Return True if word is a Valid Usage ID Tag anchor."""
-        return (word[0:7] == '[[VUID-')
+        return (word.startswith('[[VUID-'))
 
     def isOpenBlockDelimiter(self, line):
-        """Returns True if line is an open block delimiter."""
-        return line[0:2] == '--'
+        """Returns True if line is an open block delimiter.
+           This does not and should not match the listing block delimiter,
+           which is used inside refpage blocks both as a listing block and,
+           via an extension, as a nested open block."""
+        return line.rstrip() == '--'
 
     def reflowPara(self):
         """Reflow the current paragraph, respecting the paragraph lead and
@@ -599,11 +602,7 @@ def reflowFile(filename, args):
         outFilename = filename
     else:
         outDir = Path(args.outDir).resolve()
-        # TOCTOU-safe directory creation
-        try:
-            outDir.mkdir()
-        except FileExistsError:
-            pass
+        outDir.mkdir(parents=True, exist_ok=True)
 
         outFilename = str(outDir / (os.path.basename(filename) + args.suffix))
 
@@ -692,7 +691,7 @@ def reflowFile(filename, args):
             state.endParaContinue(line)
 
             # If it is a title line, track that
-            if line[0:2] == '= ':
+            if line.startswith('= '):
                 thisTitle = True
 
         elif blockPassthrough.match(line):
@@ -747,18 +746,16 @@ def reflowFile(filename, args):
 
 def reflowAllAdocFiles(folder_to_reflow, args):
     for root, subdirs, files in os.walk(folder_to_reflow):
+        print(f'   Parsing = {root}')
         for file in files:
             if file.endswith(conventions.file_suffix):
                 file_path = os.path.join(root, file)
                 reflowFile(file_path, args)
-        for subdir in subdirs:
-            sub_folder = os.path.join(root, subdir)
-            print(f'Sub-folder = {sub_folder}')
-            if subdir.lower() not in conventions.spec_no_reflow_dirs:
-                print(f'   Parsing = {sub_folder}')
-                reflowAllAdocFiles(sub_folder, args)
-            else:
+        for subdir in list(subdirs):
+            if subdir.lower() in conventions.spec_no_reflow_dirs:
+                sub_folder = os.path.join(root, subdir)
                 print(f'   Skipping = {sub_folder}')
+                subdirs.remove(subdir)
 
 # Patterns used to recognize interesting lines in an asciidoc source file.
 # These patterns are only compiled once.

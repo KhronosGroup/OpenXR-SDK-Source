@@ -35,8 +35,8 @@ The available log levels are as follows:
     | Log any messages originating from the loader.
 |====
 
-Notice that each level logs not only messages of it's type, but also those
-of any levels above it.
+Notice that each level logs not only messages of its type, but also those of
+any levels above it.
 
 [example]
 .Setting XR_LOADER_DEBUG

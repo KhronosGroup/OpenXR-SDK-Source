@@ -110,7 +110,8 @@ struct OpenGLESGraphicsPlugin : public IGraphicsPlugin {
         ksGpuSurfaceColorFormat colorFormat{KS_GPU_SURFACE_COLOR_FORMAT_B8G8R8A8};
         ksGpuSurfaceDepthFormat depthFormat{KS_GPU_SURFACE_DEPTH_FORMAT_D24};
         ksGpuSampleCount sampleCount{KS_GPU_SAMPLE_COUNT_1};
-        if (!ksGpuWindow_Create(&window, &driverInstance, &queueInfo, 0, colorFormat, depthFormat, sampleCount, 640, 480, false)) {
+        if (!ksGpuWindow_CreateEGL(&window, &driverInstance, &queueInfo, 0, colorFormat, depthFormat, sampleCount, 640, 480, false,
+                                   KS_GPU_EGL_API_OPENGL_ES)) {
             THROW("Unable to create GL context");
         }
 
@@ -126,11 +127,12 @@ struct OpenGLESGraphicsPlugin : public IGraphicsPlugin {
 
         m_contextApiMajorVersion = major;
 
-#if defined(XR_USE_PLATFORM_ANDROID)
-        m_graphicsBinding.display = window.context.dpy;
-        m_graphicsBinding.config = (EGLConfig)0;
-        m_graphicsBinding.context = window.context.ctx;
+#ifndef XR_USE_PLATFORM_ANDROID
+        m_graphicsBinding.getProcAddress = eglGetProcAddress;
 #endif
+        m_graphicsBinding.display = window.context.dpy;
+        m_graphicsBinding.config = (EGLConfig) nullptr;
+        m_graphicsBinding.context = window.context.ctx;
 
         glEnable(GL_DEBUG_OUTPUT);
         glDebugMessageCallback(
@@ -281,7 +283,7 @@ struct OpenGLESGraphicsPlugin : public IGraphicsPlugin {
 
        private:
         uint32_t m_texture{0};
-        XrSwapchainImageOpenGLESKHR m_xrImage{XR_TYPE_SWAPCHAIN_IMAGE_OPENGL_ES_KHR, NULL, 0};
+        XrSwapchainImageOpenGLESKHR m_xrImage{XR_TYPE_SWAPCHAIN_IMAGE_OPENGL_ES_KHR};
     };
 
     class OpenGLESSwapchainImageData : public SwapchainImageDataBase<XrSwapchainImageOpenGLESKHR> {
@@ -406,6 +408,8 @@ struct OpenGLESGraphicsPlugin : public IGraphicsPlugin {
    private:
 #ifdef XR_USE_PLATFORM_ANDROID
     XrGraphicsBindingOpenGLESAndroidKHR m_graphicsBinding{XR_TYPE_GRAPHICS_BINDING_OPENGL_ES_ANDROID_KHR};
+#else
+    XrGraphicsBindingEGLMNDX m_graphicsBinding{XR_TYPE_GRAPHICS_BINDING_EGL_MNDX};
 #endif
 
     SwapchainImageDataMap<OpenGLESSwapchainImageData> m_swapchainImageDataMap;

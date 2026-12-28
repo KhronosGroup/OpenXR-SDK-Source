@@ -15,6 +15,8 @@ import errno
 import re
 from enum import Enum, unique
 from pathlib import Path
+from typing import Dict, List
+import json
 
 from spec_tools.file_process import LinewiseFileProcessor
 
@@ -147,6 +149,7 @@ class CodeExtractor(LinewiseFileProcessor):
             return
 
         out_filename = self.make_numbered_filename(self.language)
+        assert out_filename is not None
         self.print_message('Writing {} extracted lines to file {}\n'.format(
             len(code_lines), out_filename.relative_to(Path('.').resolve())))
         self.generated_files.append(out_filename)
@@ -192,7 +195,7 @@ class CodeExtractorGroup(object):
         self.quiet = quiet
 
         # key: adoc file path. value: list of generated source files.
-        self.generated_files = {}
+        self.generated_files: Dict[Path, List] = {}
 
         # all generated sources files
         self.all_generated = []
@@ -217,7 +220,25 @@ class CodeExtractorGroup(object):
                 self.origins.update({fn: (extractor.filename, line_num)
                                      for fn, line_num in extractor.origins.items()})
 
+    @property
+    def _header_out_dir(self):
+        return ROOT / 'specification' / 'generated' / 'out' / '1.1'
+
+    def get_c_compile_command(self, cc, cflags, outdir, codedir, source, object):
+        return f"{cc} {cflags} -std=c99 -c -I{outdir} -I{codedir} {source} -o {object}"
+
+    def get_cxx_compile_command(self, cxx, cxxflags, outdir, codedir, source, object):
+        return f"{cxx} {cxxflags} -std=c++11 -c -I{outdir} -I{codedir} {source} -o {object}"
+
     def output_makefile(self, makefile):
+        compile_commands = Path(makefile).with_name("compile_commands.json")
+
+        outdir = self._header_out_dir.relative_to(Path('.').resolve())
+        codedir = CODEDIR.relative_to(Path('.').resolve())
+
+        c_rule = self.get_c_compile_command("$(CC)", "$(BASE_CFLAGS) $(CFLAGS)", "$(OUTDIR)", "$(CODEDIR)", "$<", "$@")
+        cxx_rule = self.get_cxx_compile_command("$(CXX)", "$(BASE_CXXFLAGS) $(CXXFLAGS)", "$(OUTDIR)", "$(CODEDIR)", "$<", "$@", )
+
         with open(makefile, 'w', encoding='utf-8') as f:
 
             generated_c_string = ' \\\n'.join(str(fn)
@@ -235,6 +256,9 @@ CODEDIR ?= $(CURDIR)/{codedir}
 PYTHON   ?= python3
 QUIET    ?= @
 
+BASE_CFLAGS := -Wsign-compare
+BASE_CXXFLAGS := -Wsign-compare
+
 GENERATED_C := {c}
 C_OBJECTS := $(patsubst %.c,%.o,$(GENERATED_C))
 
@@ -250,29 +274,32 @@ clean-examples:
 
 $(C_OBJECTS) : %.o : %.c $(OUTDIR)/openxr/openxr.h
 \t@echo '$(ORIGIN)'
-\t$(QUIET)gcc -std=gnu99 -c -I$(OUTDIR) -I$(CODEDIR) $< -o $@
+\t$(QUIET){c_rule}
 
 $(CPP_OBJECTS) : %.o : %.cpp $(OUTDIR)/openxr/openxr.h
 \t@echo '$(ORIGIN)'
-\t$(QUIET)g++ -std=gnu++11 -c -I$(OUTDIR) -I$(CODEDIR) $< -o $@
+\t$(QUIET){cxx_rule}
 
 ifeq ($(strip $(QUIET)),@)
 EXTRACT_QUIET := --quiet
 endif
 
-$(GENERATED_C) $(GENERATED_CPP) {makefile}: {script} {inputs}
-\t$(QUIET)$(PYTHON) $< {extra} --makefile={makefile} $(EXTRACT_QUIET)
+$(GENERATED_C) $(GENERATED_CPP) {makefile} {compile_commands}: {script} {inputs}
+\t$(QUIET)$(PYTHON) {script} {extra} --makefile={makefile} --compile-commands={compile_commands} $(EXTRACT_QUIET)
 
 gen: {script}
-\t$(QUIET)$(PYTHON) $< {extra} --makefile={makefile} $(EXTRACT_QUIET)
+\t$(QUIET)$(PYTHON) {script} {extra} --makefile={makefile} --compile-commands={compile_commands} $(EXTRACT_QUIET)
 .PHONY: gen
 
 {deps}
-""".format(out=(ROOT / 'specification' / 'generated' / 'out' / '1.1').relative_to(Path('.').resolve()),
-                codedir=CODEDIR.relative_to(Path('.').resolve()),
+""".format(out=outdir,
+                codedir=codedir,
+                c_rule=c_rule,
+                cxx_rule=cxx_rule,
                 c=generated_c_string,
                 cpp=generated_cpp_string,
                 makefile=makefile,
+                compile_commands=compile_commands,
                 script=Path(__file__),
                 extra=extra_arg,
                 inputs=' '.join(str(infile)
@@ -294,6 +321,31 @@ gen: {script}
                                                                      origin_file, origin_line)
                     f.write(f"{generated.with_suffix('.o')}: ORIGIN := {origin_str}\n")
 
+    def output_compile_commands(self, commands_file):
+        cmds = []
+        out = self._header_out_dir
+        codedir = CODEDIR
+
+        for adoc_fn, gen in self.generated_files.items():
+            for source_fn in gen:
+                objfile = source_fn.with_suffix('.o')
+                if source_fn.suffix == ".c":
+                    # equivalent to something like:
+                    # cmd = f"cc -std=c99 -c -I{out} -I{codedir} {source_fn.resolve()} -o {objfile}"
+                    cmd = self.get_c_compile_command("cc", "", outdir=out, codedir=codedir, source=str(source_fn.resolve()), object=str(objfile))
+                else:
+                    # equivalent to something like:
+                    # cmd = f"c++ -std=c++11 -c -I{out} -I{codedir} {source_fn.resolve()} -o {objfile}"
+                    cmd = self.get_cxx_compile_command("c++", "", outdir=out, codedir=codedir, source=str(source_fn.resolve()), object=str(objfile))
+                cmds.append({
+                    "directory": str(codedir),
+                    "command": cmd,
+                    "file": str(source_fn.resolve()),
+                    "output": str(objfile)
+                })
+        with open(commands_file, 'w', encoding='utf-8') as fp:
+            json.dump(cmds, fp, indent=2)
+
 
 if __name__ == "__main__":
 
@@ -313,10 +365,13 @@ if __name__ == "__main__":
     parser.add_argument('--makefile',
                         help='Output a makefile with a build-examples target (and matching clean-examples target).',
                         type=str)
+    parser.add_argument('--compile-commands',
+                        help='Output a compile_commands.json with build lines.',
+                        type=str)
     parser.add_argument('--quiet', '-q',
                         help="Don't output debug information about what we are extracting and not extracting.",
                         action='store_true')
-    # type=argparse.FileType('w', encoding='UTF-8'))
+
     args = parser.parse_args()
 
     if args.file:
@@ -330,3 +385,5 @@ if __name__ == "__main__":
 
     if args.makefile:
         extractors.output_makefile(args.makefile)
+    if args.compile_commands:
+        extractors.output_compile_commands(args.compile_commands)

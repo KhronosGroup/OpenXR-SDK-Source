@@ -37,6 +37,11 @@
 #include <android/log.h>
 #endif  // defined(XR_USE_PLATFORM_ANDROID)
 
+#if defined(XR_USE_PLATFORM_WIN32)
+#include <windows.h>
+#include <wil/registry.h>
+#endif
+
 #include "xr_dependencies.h"
 #include <openxr/openxr.h>
 #include <openxr/openxr_platform.h>
@@ -325,6 +330,68 @@ class ContainsPredicate : public Catch::Matchers::MatcherBase<T> {
 
 template <typename T>
 using VectorContainsPredicate = ContainsPredicate<std::vector<T>>;
+
+#if defined(XR_USE_PLATFORM_WIN32)
+
+TEST_CASE("TestEnumLayersRegKey", "[.]") {
+    CleanupEnvironmentVariables();
+
+    // Verify there's no layers to load
+    {
+        uint32_t in_layer_value = 0;
+        uint32_t out_layer_value = 0;
+        CHECK(XR_SUCCESS == xrEnumerateApiLayerProperties(in_layer_value, &out_layer_value, nullptr));
+        CHECK(out_layer_value == 0);
+    }
+
+    const HKEY hive = HKEY_CURRENT_USER;
+    const std::wstring registry = L"SOFTWARE\\Khronos\\OpenXR\\1\\ApiLayers\\Implicit";
+
+    wil::unique_hkey key = wil::reg::create_unique_key(hive, registry.c_str(), wil::reg::key_access::readwrite);
+    REQUIRE(key.is_valid());
+
+    // Only backup DWORD keys that will interfere with the test
+    std::vector<std::pair<std::wstring, std::uint32_t>> backups{};
+    for (const auto& it : wil::make_range(wil::reg::value_iterator{key.get()}, wil::reg::value_iterator{})) {
+        if (it.type != REG_DWORD) {
+            continue;
+        }
+
+        const uint32_t value = wil::reg::get_value_dword(key.get(), it.name.c_str());
+        backups.emplace_back(it.name, value);
+        wil::reg::delete_value(key.get(), it.name.c_str());
+    }
+
+    wil::reg::set_value_dword(key.get(), L"valid", 0);
+    wil::reg::set_value_dword(key.get(), L"disabled", 1);
+    wil::reg::set_value_qword(key.get(), L"invalid", 0);
+    wil::reg::set_value_dword(key.get(), L"erronée", 0);
+
+    const std::filesystem::path layer_path = std::filesystem::current_path() / "resources" / "layers" / "XrApiLayer_test.json";
+    const std::wstring subKey = layer_path.wstring();
+
+    wil::reg::set_value_dword(key.get(), subKey.c_str(), 0);
+
+    uint32_t in_layer_value = 0;
+    uint32_t out_layer_value = 0;
+
+    XrResult res = xrEnumerateApiLayerProperties(in_layer_value, &out_layer_value, nullptr);
+    CHECK(res == XR_SUCCESS);
+    CHECK(out_layer_value == 1);
+
+    wil::reg::delete_value(key.get(), L"erronée");
+    wil::reg::delete_value(key.get(), L"disabled");
+    wil::reg::delete_value(key.get(), L"invalid");
+    wil::reg::delete_value(key.get(), L"valid");
+    wil::reg::delete_value(key.get(), subKey.c_str());
+
+    for (const auto& it : backups) {
+        const std::wstring& name = it.first;
+        const uint32_t value = it.second;
+        wil::reg::set_value_dword(key.get(), name.c_str(), value);
+    }
+}
+#endif
 
 // Test the xrEnumerateApiLayerProperties function through the loader.
 TEST_CASE("TestEnumLayers", "") {
@@ -951,7 +1018,7 @@ void android_main(struct android_app* app) {
     app->activity->vm->DetachCurrentThread();
 }
 #else
-int main(int /*argc*/, char* /*argv*/[]) {
+int main(int argc, char* argv[]) {
 #if FILTER_OUT_LOADER_ERRORS == 1
     // Re-direct std::cerr to a string since we're intentionally causing errors and we don't
     // want it polluting the output stream.
@@ -962,7 +1029,7 @@ int main(int /*argc*/, char* /*argv*/[]) {
 
     g_has_installed_runtime = DetectInstalledRuntime();
 
-    int result = Catch::Session().run();
+    int result = Catch::Session().run(argc, argv);
 
 #if FILTER_OUT_LOADER_ERRORS == 1
     // Restore std::cerr to the original buffer

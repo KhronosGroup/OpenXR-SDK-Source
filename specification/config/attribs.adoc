@@ -102,7 +102,7 @@ ifndef::backend-pdf[]
 endif::backend-pdf[]
 
 // URIs used in the spec:
-// If it's in the main spec and extracted to the ref pages, put it here.
+// If it is in the main spec and extracted to the ref pages, put it here.
 
 // OpenXR URIs
 :uri-openxr-registry-root: https://registry.khronos.org/OpenXR
@@ -126,3 +126,4 @@ endif::backend-pdf[]
 
 // Other URIs
 :uri-iso-iec-18004-2015: https://www.iso.org/standard/62021.html
+:uri-iso-8980-3-2022: https://www.iso.org/standard/75921.html

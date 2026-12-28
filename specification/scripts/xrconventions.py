@@ -266,14 +266,19 @@ class OpenXRConventions(ConventionsBase):
     @property
     def spec_reflow_path(self):
         """Return the path to the spec source folder to reflow"""
-        return str(Path(__file__).resolve().parent.parent / 'sources')
+        return str(Path(__file__).resolve().parent.parent)
 
     @property
     def spec_no_reflow_dirs(self):
         """Return a set of directories not to automatically descend into
            when reflowing spec text
         """
-        return tuple()
+        return (
+            'compare-base',
+            'generated',
+            'out',
+            'scripts',
+        )
 
     @property
     def zero(self):

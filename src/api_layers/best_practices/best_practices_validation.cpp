@@ -70,8 +70,6 @@ static std::mutex g_frameMutex;
 static uint32_t g_frameIndex;
 static XrTime g_lastEndFramePDT;
 
-std::unordered_map<std::string, int> BPLogger::errorCounts;
-
 PFN_xrVoidFunction BestPracticesLayerInnerGetInstanceProcAddr(const char *name);
 
 XRAPI_ATTR XrResult XRAPI_CALL BestPracticesLayerXrWaitFrame(XrSession session, const XrFrameWaitInfo *frameWaitInfo,
@@ -96,7 +94,8 @@ XRAPI_ATTR XrResult XRAPI_CALL BestPracticesLayerXrWaitFrame(XrSession session, 
             if (frontFrame.beginFrameCalled && frontFrame.beginFrameResult != XR_SUCCESS) {
                 frontFrame.beginFrameCalled = false;
             } else if (!frontFrame.beginFrameCalled) {
-                BPLogger::LogMessage(
+                ValidationLogger::GetInstance().LogMessage(
+                    "BPID-BestPractices-xrWaitFrame-Twice", DEBUG_SEVERITY_DEBUG, "xrWaitFrame", nullptr,
                     "xrWaitFrame was called twice in a row, the last xrWaitFrame was not followed by a xrBeginFrame.");
             }
         }
@@ -136,29 +135,31 @@ XRAPI_ATTR XrResult XRAPI_CALL BestPracticesLayerXrBeginFrame(XrSession session,
         std::unique_lock<std::mutex> frameLock(g_frameMutex);
 
         if (g_framesInFlight.empty()) {
-            BPLogger::LogMessage("There are no frames in queue. XrWaitFrame has not been called");
+            ValidationLogger::GetInstance().LogMessage("BPID-BestPractices-xrBeginFrame-NoFrames", DEBUG_SEVERITY_DEBUG,
+                                                       "xrBeginFrame", nullptr,
+                                                       "There are no frames in queue. XrWaitFrame has not been called");
         }
 
         FrameState currentFrameState = g_framesInFlight.front();
-        bool frameDiscarded = false;
 
         if (currentFrameState.beginFrameCalled) {
             if (currentFrameState.beginFrameResult >= XR_SUCCESS) {
                 if (!currentFrameState.endFrameCalled) {
                     // Application could be discarding the in-progress frame by calling xrBeginFrame again without xrEndFrame.
-                    frameDiscarded = true;
                     g_framesInFlight.pop_front();
                     if (!g_framesInFlight.empty()) currentFrameState = g_framesInFlight.front();
                 } else if (currentFrameState.endFrameResult != XR_SUCCESS) {
                     // xrEndFrame was called but returned an error
-                    BPLogger::LogMessage(
+                    ValidationLogger::GetInstance().LogMessage(
+                        "BPID-BestPractices-xrBeginFrame-EndFrameFailed", DEBUG_SEVERITY_DEBUG, "xrBeginFrame", nullptr,
                         "xrEndFrame was not successful for the previous frame. This xrBeginFrame is for a new frame.");
                     g_framesInFlight.pop_front();
                     if (!g_framesInFlight.empty()) currentFrameState = g_framesInFlight.front();
                 }
             } else {
                 // Application is retrying xrBeginFrame and frame state may still be valid if this call succeeds.
-                BPLogger::LogMessage(
+                ValidationLogger::GetInstance().LogMessage(
+                    "BPID-BestPractices-xrBeginFrame-Retried", DEBUG_SEVERITY_DEBUG, "xrBeginFrame", nullptr,
                     "Application is retrying xrBeginFrame after a previous failure. Consider calling xrWaitFrame to start a new "
                     "frame instead");
             }
@@ -170,14 +171,12 @@ XRAPI_ATTR XrResult XRAPI_CALL BestPracticesLayerXrBeginFrame(XrSession session,
         }
 
         if (!currentFrameState.waitFrameCalled || currentFrameState.waitFrameResult != XR_SUCCESS) {
-            BPLogger::LogMessage("XrWaitFrame was not called or failed for frame " + std::to_string(currentFrameState.frameIndex));
+            ValidationLogger::GetInstance().LogMessage(
+                "BPID-BestPractices-xrBeginFrame-WaitFrameNotCalled", DEBUG_SEVERITY_DEBUG, "xrBeginFrame", nullptr,
+                "XrWaitFrame was not called or failed for frame " + std::to_string(currentFrameState.frameIndex));
         }
 
         result = g_nextDispatch.Get<PFN_xrBeginFrame>(&XrGeneratedDispatchTable::BeginFrame)(session, frameBeginInfo);
-
-        if (frameDiscarded && result != XR_FRAME_DISCARDED) {
-            BPLogger::LogMessage("xrEndFrame was not called for the previous frame and the frame was not properly discarded.");
-        }
 
         if (!g_framesInFlight.empty()) {
             g_framesInFlight.front().beginFrameResult = result;
@@ -199,7 +198,9 @@ XRAPI_ATTR XrResult XRAPI_CALL BestPracticesLayerXrEndFrame(XrSession session, c
             }
         }
         if (!sourceAlphaSet) {
-            BPLogger::LogMessage(
+            ValidationLogger::GetInstance().LogMessage(
+                "BPID-BestPractices-xrEndFrame-EnvironmentBlendModeAlphaBlend-NoSourceAlphaBit", DEBUG_SEVERITY_DEBUG, "xrEndFrame",
+                nullptr,
                 "Environment Blend Mode was set to XR_ENVIRONMENT_BLEND_MODE_ALPHA_BLEND but no layer has "
                 "XR_COMPOSITION_LAYER_BLEND_TEXTURE_SOURCE_ALPHA_BIT set. Either add "
                 "XR_COMPOSITION_LAYER_BLEND_TEXTURE_SOURCE_ALPHA_BIT or do not use XR_ENVIRONMENT_BLEND_MODE_ALPHA_BLEND.");
@@ -211,17 +212,23 @@ XRAPI_ATTR XrResult XRAPI_CALL BestPracticesLayerXrEndFrame(XrSession session, c
         FrameState &currentFrameState = g_framesInFlight.front();
 
         if (!currentFrameState.waitFrameCalled || currentFrameState.waitFrameResult != XR_SUCCESS) {
-            BPLogger::LogMessage("xrWaitFrame was not called or failed before calling XrEndFrame for frame " +
-                                 std::to_string(currentFrameState.frameIndex));
+            ValidationLogger::GetInstance().LogMessage("BPID-BestPractices-xrEndFrame-WaitFrameNotCalled", DEBUG_SEVERITY_DEBUG,
+                                                       "xrEndFrame", nullptr,
+                                                       "xrWaitFrame was not called or failed before calling XrEndFrame for frame " +
+                                                           std::to_string(currentFrameState.frameIndex));
         }
 
         if (!currentFrameState.beginFrameCalled || currentFrameState.beginFrameResult != XR_SUCCESS) {
-            BPLogger::LogMessage("xrBeginFrame was not called or failed before calling XrEndFrame for frame " +
-                                 std::to_string(currentFrameState.frameIndex));
+            ValidationLogger::GetInstance().LogMessage(
+                "BPID-BestPractices-xrEndFrame-BeginFrameNotCalled", DEBUG_SEVERITY_DEBUG, "xrEndFrame", nullptr,
+                "xrBeginFrame was not called or failed before calling XrEndFrame for frame " +
+                    std::to_string(currentFrameState.frameIndex));
         }
 
         if (currentFrameState.predictedDisplayTime != 0 && frameEndInfo->displayTime != currentFrameState.predictedDisplayTime) {
-            BPLogger::LogMessage("xrEndFrame was called with a different displayTime than what was obtained from xrWaitFrame.");
+            ValidationLogger::GetInstance().LogMessage(
+                "BPID-BestPractices-xrEndFrame-PredictedDisplayTimeMismatch", DEBUG_SEVERITY_DEBUG, "xrEndFrame", nullptr,
+                "xrEndFrame was called with a different displayTime than what was obtained from xrWaitFrame.");
         }
 
         for (uint32_t i = 0; i < frameEndInfo->layerCount; i++) {
@@ -233,19 +240,23 @@ XRAPI_ATTR XrResult XRAPI_CALL BestPracticesLayerXrEndFrame(XrSession session, c
                         projLayer->views[view].fov.angleRight != currentFrameState.views[view].fov.angleRight ||
                         projLayer->views[view].fov.angleDown != currentFrameState.views[view].fov.angleDown ||
                         projLayer->views[view].fov.angleUp != currentFrameState.views[view].fov.angleUp) {
-                        BPLogger::LogMessage(
+                        ValidationLogger::GetInstance().LogMessage(
+                            "BPID-BestPractices-xrEndFrame-FovMismatch", DEBUG_SEVERITY_DEBUG, "xrEndFrame", nullptr,
                             "xrEndFrame Projection Layer has a different FOV from what was acquired in xrLocateViews");
                     }
 
                     if (projLayer->views[view].fov.angleLeft == 0.0f && projLayer->views[view].fov.angleRight == 0.0f &&
                         projLayer->views[view].fov.angleDown == 0.0f && projLayer->views[view].fov.angleUp == 0.0f) {
-                        BPLogger::LogMessage("xrEndFrame Projection Layer needs to have a non-zero FOV");
+                        ValidationLogger::GetInstance().LogMessage("BPID-BestPractices-xrEndFrame-ZeroFov", DEBUG_SEVERITY_DEBUG,
+                                                                   "xrEndFrame", nullptr,
+                                                                   "xrEndFrame Projection Layer needs to have a non-zero FOV");
                     }
 
                     if (projLayer->views[view].pose.position.x != currentFrameState.views[view].pose.position.x ||
                         projLayer->views[view].pose.position.y != currentFrameState.views[view].pose.position.y ||
                         projLayer->views[view].pose.position.z != currentFrameState.views[view].pose.position.z) {
-                        BPLogger::LogMessage(
+                        ValidationLogger::GetInstance().LogMessage(
+                            "BPID-BestPractices-xrEndFrame-PosePositionMismatch", DEBUG_SEVERITY_DEBUG, "xrEndFrame", nullptr,
                             "xrEndFrame Projection Layer has a different positional pose from what was acquired in xrLocateViews");
                     }
 
@@ -253,7 +264,8 @@ XRAPI_ATTR XrResult XRAPI_CALL BestPracticesLayerXrEndFrame(XrSession session, c
                         projLayer->views[view].pose.orientation.y != currentFrameState.views[view].pose.orientation.y ||
                         projLayer->views[view].pose.orientation.z != currentFrameState.views[view].pose.orientation.z ||
                         projLayer->views[view].pose.orientation.w != currentFrameState.views[view].pose.orientation.w) {
-                        BPLogger::LogMessage(
+                        ValidationLogger::GetInstance().LogMessage(
+                            "BPID-BestPractices-xrEndFrame-PoseRotationMismatch", DEBUG_SEVERITY_DEBUG, "xrEndFrame", nullptr,
                             "xrEndFrame Projection Layer has a different rotational pose from what was acquired in xrLocateViews");
                     }
                 }
@@ -273,7 +285,9 @@ XRAPI_ATTR XrResult XRAPI_CALL BestPracticesLayerXrEndFrame(XrSession session, c
         // This is Scenario B in the xrEndFrame failure flow, if the app is retrying we warn that the frame should be discarded
         // instead.
         if (frameEndInfo->displayTime == g_lastEndFramePDT) {
-            BPLogger::LogMessage("xrEndFrame was retried with the same display time, consider discarding the frame instead.");
+            ValidationLogger::GetInstance().LogMessage(
+                "BPID-BestPractices-xrEndFrame-EndFrameRetried", DEBUG_SEVERITY_DEBUG, "xrEndFrame", nullptr,
+                "xrEndFrame was retried with the same display time, consider discarding the frame instead.");
         }
     }
 
@@ -300,13 +314,15 @@ XRAPI_ATTR XrResult XRAPI_CALL BestPracticesLayerXrSyncActions(XrSession session
             }
 
             if (currentFrameState.syncActionsSucceeded) {
-                BPLogger::LogMessage(
+                ValidationLogger::GetInstance().LogMessage(
+                    "BPID-BestPractices-xrSyncActions-MultipleCalls", DEBUG_SEVERITY_DEBUG, "xrSyncActions", nullptr,
                     "xrSyncActions was called multiple times in the frame. It's best practice to avoid unnecessary extra calls.");
             }
         }
 
         if (syncCalledBeforeWait) {
-            BPLogger::LogMessage(
+            ValidationLogger::GetInstance().LogMessage(
+                "BPID-BestPractices-xrSyncActions-SuboptimalTiming", DEBUG_SEVERITY_DEBUG, "xrSyncActions", nullptr,
                 "xrSyncActions was called between xrBeginFrame and xrEndFrame. If this is before next frame's xrWaitFrame, "
                 "consider doing it after.");
         }
@@ -343,7 +359,8 @@ XRAPI_ATTR XrResult XRAPI_CALL BestPracticesLayerXrLocateSpace(XrSpace space, Xr
         }
 
         if (locateCalledBeforeWait) {
-            BPLogger::LogMessage(
+            ValidationLogger::GetInstance().LogMessage(
+                "BPID-BestPractices-xrLocateSpace-SuboptimalTiming", DEBUG_SEVERITY_DEBUG, "xrLocateSpace", nullptr,
                 "xrLocateSpace was called before xrWaitFrame. It's best practice to call xrLocateSpace after xrWaitFrame to have "
                 "more accurate tracking data.");
         }
@@ -364,7 +381,8 @@ XRAPI_ATTR XrResult XRAPI_CALL BestPracticesLayerXrLocateViews(XrSession session
             FrameState &currentFrameState = g_framesInFlight.front();
             if (currentFrameState.predictedDisplayTime != 0 &&
                 viewLocateInfo->displayTime != currentFrameState.predictedDisplayTime) {
-                BPLogger::LogMessage(
+                ValidationLogger::GetInstance().LogMessage(
+                    "BPID-BestPractices-xrLocateViews-PredictedDisplayTimeMismatch", DEBUG_SEVERITY_DEBUG, "xrLocateViews", nullptr,
                     "xrLocateViews was called with a different displayTime than what was obtained from xrWaitFrame.");
             }
         }
@@ -383,11 +401,42 @@ XRAPI_ATTR XrResult XRAPI_CALL BestPracticesLayerXrLocateViews(XrSession session
                 }
             }
         } else {
-            BPLogger::LogMessage(
+            ValidationLogger::GetInstance().LogMessage(
+                "BPID-BestPractices-xrLocateViews-NoFrames", DEBUG_SEVERITY_DEBUG, "xrLocateViews", nullptr,
                 "xrLocateViews was called before xrWaitFrame with no frames in flight. Consider making the call between "
                 "xrBeginFrame and xrEndFrame.");
         }
     }
+    return result;
+}
+
+XRAPI_ATTR XrResult XRAPI_CALL BestPracticesXrCreateDebugUtilsMessengerEXT(XrInstance instance,
+                                                                           const XrDebugUtilsMessengerCreateInfoEXT *createInfo,
+                                                                           XrDebugUtilsMessengerEXT *messenger) {
+    XrResult result = XR_SUCCESS;
+    result = g_nextDispatch.Get<PFN_xrCreateDebugUtilsMessengerEXT>(&XrGeneratedDispatchTable::CreateDebugUtilsMessengerEXT)(
+        instance, createInfo, messenger);
+
+    auto *new_create_info = new XrDebugUtilsMessengerCreateInfoEXT(*createInfo);
+    new_create_info->next = nullptr;
+    ValidationLogger::GetInstance().AddDebugMessenger(new_create_info, *messenger);
+
+    return result;
+}
+
+XRAPI_ATTR XrResult XRAPI_CALL BestPracticesXrDestroyDebugUtilsMessengerEXT(XrDebugUtilsMessengerEXT messenger) {
+    XrResult result = g_nextDispatch.Get<PFN_xrDestroyDebugUtilsMessengerEXT>(
+        &XrGeneratedDispatchTable::DestroyDebugUtilsMessengerEXT)(messenger);
+    ValidationLogger::GetInstance().RemoveDebugMessenger(messenger);
+    return result;
+}
+
+XRAPI_ATTR XrResult XRAPI_CALL BestPracticesLayerXrDestroyInstance(XrInstance instance) {
+    for (XrDebugUtilsMessengerEXT messenger : ValidationLogger::GetInstance().GetDebugMessengers()) {
+        BestPracticesXrDestroyDebugUtilsMessengerEXT(messenger);
+    }
+    XrResult result = g_nextDispatch.Get<PFN_xrDestroyInstance>(&XrGeneratedDispatchTable::DestroyInstance)(instance);
+    ValidationLogger::GetInstance().Shutdown();
     return result;
 }
 
@@ -417,6 +466,7 @@ XRAPI_ATTR XrResult XRAPI_CALL BestPracticesXrCreateApiLayerInstance(const XrIns
                                                                      XrInstance *instance) {
     try {
         XrApiLayerCreateInfo new_api_layer_info = {};
+        XrResult validation_result = XR_SUCCESS;
 
         // Validate the API layer info and next API layer info structures before we try to use them
         if (nullptr == apiLayerInfo || XR_LOADER_INTERFACE_STRUCT_API_LAYER_CREATE_INFO != apiLayerInfo->structType ||
@@ -430,6 +480,17 @@ XRAPI_ATTR XrResult XRAPI_CALL BestPracticesXrCreateApiLayerInstance(const XrIns
             nullptr == apiLayerInfo->nextInfo->nextCreateApiLayerInstance) {
             return XR_ERROR_INITIALIZATION_FAILED;
         }
+
+#if !defined(ANDROID)
+        std::string export_type = "XR_BEST_PRACTICES_EXPORT_TYPE";
+        std::string file_name = "XR_BEST_PRACTICES_FILE_NAME";
+#else
+        std::string export_type = "debug.best_practices_export_type";
+        std::string file_name = "debug.best_practices_file_name";
+#endif
+
+        auto &logger = ValidationLogger::GetInstance();
+        logger.Initialize("Best Practices", "openxr_best_practices", export_type, file_name);
 
         // Copy the contents of the layer info struct, but then move the next info up by
         // one slot so that the next layer gets information.
@@ -451,10 +512,35 @@ XRAPI_ATTR XrResult XRAPI_CALL BestPracticesXrCreateApiLayerInstance(const XrIns
 
         g_nextDispatch.Reset(std::move(next_dispatch));
 
+        // See if a debug utils messenger is supposed to be created as part of the instance
+        // NOTE: We have to wait until after the instance info is added to the map for this
+        //       to work properly.
+        const auto *next_header = reinterpret_cast<const XrBaseInStructure *>(info->next);
+        const XrDebugUtilsMessengerCreateInfoEXT *dbg_utils_create_info = nullptr;
+        while (next_header != nullptr) {
+            if (next_header->type == XR_TYPE_DEBUG_UTILS_MESSENGER_CREATE_INFO_EXT) {
+                dbg_utils_create_info = reinterpret_cast<const XrDebugUtilsMessengerCreateInfoEXT *>(next_header);
+                // Create the debug messenger.  We don't have to keep track of it because it will be tracked as part
+                // of the instance info from here on out.
+                XrDebugUtilsMessengerEXT messenger;
+                validation_result = BestPracticesXrCreateDebugUtilsMessengerEXT(*instance, dbg_utils_create_info, &messenger);
+                // If we created a debug messenger, turn off the text output unless a user indicates they wanted it
+                if (XR_SUCCESS == validation_result) {
+                    ValidationLogger::GetInstance().DisableFileLogging();
+                }
+                break;
+            }
+            next_header = reinterpret_cast<const XrBaseInStructure *>(next_header->next);
+        }
+
         g_frameIndex = 0;
         g_lastEndFramePDT = 0;
 
-        return next_result;
+        if (XR_SUCCESS == validation_result) {
+            return next_result;
+        }
+
+        return validation_result;
 
     } catch (...) {
         return XR_ERROR_INITIALIZATION_FAILED;
@@ -521,6 +607,15 @@ PFN_xrVoidFunction BestPracticesLayerInnerGetInstanceProcAddr(const char *name) 
     }
     if (func_name == "xrLocateViews") {
         return reinterpret_cast<PFN_xrVoidFunction>(BestPracticesLayerXrLocateViews);
+    }
+    if (func_name == "xrCreateDebugUtilsMessengerEXT") {
+        return reinterpret_cast<PFN_xrVoidFunction>(BestPracticesXrCreateDebugUtilsMessengerEXT);
+    }
+    if (func_name == "xrDestroyDebugUtilsMessengerEXT") {
+        return reinterpret_cast<PFN_xrVoidFunction>(BestPracticesXrDestroyDebugUtilsMessengerEXT);
+    }
+    if (func_name == "xrDestroyInstance") {
+        return reinterpret_cast<PFN_xrVoidFunction>(BestPracticesLayerXrDestroyInstance);
     }
     return nullptr;
 }

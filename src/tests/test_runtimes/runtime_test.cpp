@@ -2023,11 +2023,20 @@ XRAPI_ATTR XrResult XRAPI_CALL RuntimeTestXrGetActionStatePose(XrSession session
     return XR_SUCCESS;
 }
 
-XRAPI_ATTR XrResult XRAPI_CALL RuntimeTestXrSyncActions(XrSession session, const XrActionsSyncInfo* /*syncInfo*/) {
+XRAPI_ATTR XrResult XRAPI_CALL RuntimeTestXrSyncActions(XrSession session, const XrActionsSyncInfo* syncInfo) {
     XrSession_T* sessionPtr = demoteFromHandle<XrSession, XrSession_T>(session);
 
     if (!sessionPtr->actionsetsAttached) {
         return XR_ERROR_ACTIONSET_NOT_ATTACHED;
+    }
+
+    const std::vector<XrActionSet>& attachedSets = sessionPtr->attachedActionSets;
+    for (uint32_t i = 0; i < syncInfo->countActiveActionSets; ++i) {
+        const XrActiveActionSet* activeSet = &syncInfo->activeActionSets[i];
+        const auto it = std::find(attachedSets.begin(), attachedSets.end(), activeSet->actionSet);
+        if (it == attachedSets.end()) {
+            return XR_ERROR_ACTIONSET_NOT_ATTACHED;
+        }
     }
 
     if (sessionPtr->sessionState != XR_SESSION_STATE_FOCUSED) {
@@ -2142,7 +2151,7 @@ XRAPI_ATTR XrResult XRAPI_CALL RuntimeTestXrWaitFrame(XrSession session, const X
 
     frameState->shouldRender = XR_FALSE;
     frameState->predictedDisplayTime = currentXrTime();
-    frameState->predictedDisplayPeriod = (1.f / 60.f) * 1e9;  // 60 Hz
+    frameState->predictedDisplayPeriod = static_cast<XrDuration>((1.f / 60.f) * 1e9);  // 60 Hz
     return XR_SUCCESS;
 }
 

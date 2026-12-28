@@ -226,7 +226,7 @@ getSDKSourceFilenames() {
         src/version.cmake \
         src/version.gradle \
         | grep -E -v "${COMMON_EXCLUDE_PATTERN}" \
-        | grep -v "conformance" \
+        | grep -v "src/conformance" \
         | grep -v "template_gen_dispatch" \
         | grep -v "function_info" \
         | grep -v "htmldiff" \
@@ -253,6 +253,7 @@ getSDKFilenames() {
         .github/workflows/msvc-build-preset.yml \
         .github/workflows/windows-matrix.yml \
         specification/registry/*.xml \
+        specification/registry/fragments \
         include/ \
         src/.clang-format \
         src/CMakeLists.txt \
@@ -312,6 +313,7 @@ getConformanceFilenames() {
         maintainer-scripts/check-changelog-fragments.sh \
         specification/.gitignore \
         specification/registry/*.xml \
+        specification/registry/fragments \
         specification/config \
         specification/scripts \
         specification/Makefile \

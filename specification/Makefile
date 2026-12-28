@@ -39,7 +39,7 @@ endif
 VERSIONS := XR_VERSION_1_0 XR_VERSION_1_1 XR_LOADER_VERSION_1_0
 VERSIONOPTIONS := $(foreach version,$(VERSIONS),-feature $(version))
 
-SPECREVISION = 1.1.65
+SPECREVISION = 1.1.67
 REVISION_COMPONENTS = $(subst ., ,$(SPECREVISION))
 MAJORMINORVER = $(word 1,$(REVISION_COMPONENTS)).$(word 2,$(REVISION_COMPONENTS))
 
@@ -584,7 +584,7 @@ build-examples: $(EXAMPLES_MAKEFILE) header
 
 ################################################
 # Check Markup, Check Spec Links, check XML schema
-CHECK_MARKUP_SCRIPT = $(CURDIR)/checkMarkup
+CHECK_MARKUP_SCRIPT = $(CURDIR)/scripts/check_markup.py -Werror
 
 # Edit the following line's "ignore_count" when the number of checkSpecLinks errors changes,
 # either by reducing (ensuring we keep the improvement)
@@ -594,12 +594,13 @@ CHECK_SPEC_LINKS_SCRIPT = $(CURDIR)/scripts/check_spec_links.py --ignore_count=0
 # Would like those in the logs, but not in the count for build-breaking.
 
 check-spec-links:
-	$(QUIET)if [ -f $(CHECK_MARKUP_SCRIPT) ] && [ -f $(SPECSRC) ]; then $(CHECK_MARKUP_SCRIPT) -Werror; fi
+	$(QUIET)if [ -f $(SPECSRC) ]; then $(PYTHON) $(CHECK_MARKUP_SCRIPT); fi
 	$(QUIET)if [ -f $(SPECSRC) ]; then $(PYTHON) $(CHECK_SPEC_LINKS_SCRIPT); fi
 	$(QUIET)if [ -f checkXml.sh ] && [ -f registry/registry.rnc ]; then env FAIL_IF_COULD_NOT_VALIDATE=false ./checkXml.sh; fi
 	$(QUIET)if [ -f checkSchematron.sh ] && [ -f registry/registry.sch ]; then ./checkSchematron.sh; fi
 	$(QUIET)$(PYTHON) $(SCRIPTS)/xml_consistency.py
 	$(QUIET)$(PYTHON) $(SCRIPTS)/findBareNormatives.py
+	$(QUIET)$(PYTHON) $(SCRIPTS)/findLegacyExtensionSections.py
 
 .PHONY: check-spec-links
 

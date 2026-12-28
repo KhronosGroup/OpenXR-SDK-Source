@@ -69,3 +69,21 @@ you're familiar with that concept.) For example:
 ---
 Your changelog fragment text goes here.
 ```
+
+If one change needs more than one fragment in the same section, add a number
+before the extension, for example `mr.93.gl.2.md`.
+
+## Checking fragments
+
+Each entry is one line starting with a kind and a colon (see the README.md in
+each section), then a capitalized description ending with a period, with
+identifiers and file names in backticks. Entries announcing an extension, like
+"New vendor extension: `XR_MYVENDOR_myextension`", have no period. A fragment
+with several entries puts each on its own line starting with `- `. CI checks
+fragments with:
+
+```sh
+maintainer-scripts/lint-changelog-fragments.py
+```
+
+after rendering them with `proclamation draft`.

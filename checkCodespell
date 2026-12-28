@@ -47,12 +47,12 @@ CODESPELL_IGNORE=${CODESPELL_IGNORE:-${DEFAULT_CODESPELL_IGNORE}}
 # Wee, Ser, Nuber, Blok, DeVault are names
 # rouge is a word (and our source code highlighter)
 # implementors is just how we spell it
-IGNORE_WORDS="lod,nd,ba,unknwn,wee,ser,nuber,blok,devault,rouge,implementor,implementors,ACN"
+IGNORE_WORDS="lod,nd,ba,unknwn,wee,ser,nuber,blok,devault,rouge,implementor,implementors,ACN,wil"
 
 # Add to this to exclude individual files or directories (comma-delimited)
 # - Skipping external code.
 # - Skipping binary and data files.
-SKIP="${ROOT}/src/external,${ROOT}/src/conformance/framework/catch2,*.pyc,*.png,*.jpg,*.svg,*.otf,*.slvs"
+SKIP="${ROOT}/src/external,${ROOT}/src/conformance/framework/catch2,${ROOT}/specification/scripts/reflow-tests,*.pyc,*.png,*.jpg,*.svg,*.otf,*.slvs"
 
 # Args that get passed if no args are provided to this script.
 # -q4 to silence "UINT  ==> UNIT  | disabled due to being a data type"
@@ -81,7 +81,7 @@ doCodespell() {
     "${ROOT}"/specification/ \
     "${ROOT}"/src/ \
     "${ROOT}"/vuid_database/ \
-    | grep -E -v "(external|jsoncpp|stb_|[.]svg|[.]pdf|[.]html)" | \
+    | grep -E -v "(external|jsoncpp|stb_|reflow-tests|[.]svg|[.]pdf|[.]html)" | \
     xargs  \
     "${CODESPELL}" --ignore-words-list="${IGNORE_WORDS}" \
     --skip="${SKIP}" \

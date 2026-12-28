@@ -7,8 +7,6 @@ SPDX-License-Identifier: Apache-2.0
 */
 
 #include "gfxwrapper_opengl.h"
-#include "EGL/eglplatform.h"
-#include "glad/egl.h"
 
 /*
 ================================================================================================================================
@@ -99,8 +97,6 @@ EGL error checking.
 ================================================================================================================================
 */
 
-#if defined(XR_USE_PLATFORM_EGL)
-
 #define EGL(func)                                                      \
     do {                                                               \
         if (func == EGL_FALSE) {                                       \
@@ -144,8 +140,6 @@ static const char *EglErrorString(const EGLint error) {
             return "unknown";
     }
 }
-
-#endif
 
 /*
 ================================================================================================================================
@@ -831,6 +825,15 @@ static bool ksGpuContext_CreateForSurface(ksGpuContext *context, const ksGpuDevi
 #endif
 
 void ksGpuContext_Destroy(ksGpuContext *context) {
+    if (context->dpy != EGL_NO_DISPLAY && context->ctx != EGL_NO_CONTEXT) {
+        EGL(eglDestroyContext(context->dpy, context->ctx));
+        // TODO: the EGLDisplay might be shared across multiple context, terminating it will also
+        // terminate other contexts.
+        // EGL(eglTerminate(context->dpy));
+        context->dpy = EGL_NO_DISPLAY;
+        context->ctx = EGL_NO_CONTEXT;
+        return;
+    }
 #if defined(OS_WINDOWS)
     if (context->hGLRC) {
         // Only detach if the current context is the same as the context being destroyed. Driver will give error otherwise.
@@ -874,24 +877,15 @@ void ksGpuContext_Destroy(ksGpuContext *context) {
         CGLDestroyContext(context->cglContext);
     }
     context->cglContext = nil;
-#elif defined(OS_ANDROID) || defined(OS_LINUX_WAYLAND)
-    if (context->ctx != EGL_NO_CONTEXT) {
-        EGL(eglDestroyContext(context->dpy, context->ctx));
-    }
-
-    if (context->dpy != EGL_NO_DISPLAY) {
-        EGL(eglTerminate(context->dpy));
-    }
-
-    context->dpy = EGL_NO_DISPLAY;
-    context->ctx = EGL_NO_CONTEXT;
-
-#else
-    UNUSED_PARM(context);
 #endif
 }
 
 void ksGpuContext_SetCurrent(ksGpuContext *context) {
+    if (context->dpy != EGL_NO_DISPLAY && context->ctx != EGL_NO_CONTEXT) {
+        EGL(eglMakeCurrent(context->dpy, EGL_NO_SURFACE, EGL_NO_SURFACE, context->ctx));
+        return;
+    }
+
 #if defined(OS_WINDOWS)
     wglMakeCurrent(context->hDC, context->hGLRC);
 #elif defined(OS_LINUX_XLIB) || defined(OS_LINUX_XCB_GLX)
@@ -905,14 +899,15 @@ void ksGpuContext_SetCurrent(ksGpuContext *context) {
     free(glx_make_current_reply);
 #elif defined(OS_APPLE_MACOS)
     CGLSetCurrentContext(context->cglContext);
-#elif defined(OS_ANDROID) || defined(OS_LINUX_WAYLAND)
-    EGL(eglMakeCurrent(context->dpy, EGL_NO_SURFACE, EGL_NO_SURFACE, context->ctx));
-#else
-    UNUSED_PARM(context);
 #endif
 }
 
 void ksGpuContext_UnsetCurrent(ksGpuContext *context) {
+    if (context->dpy != EGL_NO_DISPLAY) {
+        EGL(eglMakeCurrent(context->dpy, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT));
+        return;
+    }
+
 #if defined(OS_WINDOWS)
     wglMakeCurrent(context->hDC, NULL);
 #elif defined(OS_LINUX_XLIB) || defined(OS_LINUX_XCB_GLX)
@@ -922,14 +917,14 @@ void ksGpuContext_UnsetCurrent(ksGpuContext *context) {
 #elif defined(OS_APPLE_MACOS)
     (void)context;
     CGLSetCurrentContext(NULL);
-#elif defined(OS_ANDROID) || defined(OS_LINUX_WAYLAND)
-    EGL(eglMakeCurrent(context->dpy, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT));
-#else
-    UNUSED_PARM(context);
 #endif
 }
 
 bool ksGpuContext_CheckCurrent(ksGpuContext *context) {
+    if (context->ctx != EGL_NO_CONTEXT) {
+        return (eglGetCurrentContext() == context->ctx);
+    }
+
 #if defined(OS_WINDOWS)
     return (wglGetCurrentContext() == context->hGLRC);
 #elif defined(OS_LINUX_XLIB) || defined(OS_LINUX_XCB_GLX)
@@ -940,10 +935,7 @@ bool ksGpuContext_CheckCurrent(ksGpuContext *context) {
     return (CGLGetCurrentContext() == context->cglContext);
 #elif defined(OS_APPLE_IOS)
     return (false);  // TODO: pick current context off the UIView
-#elif defined(OS_ANDROID) || defined(OS_LINUX_WAYLAND)
-    return (eglGetCurrentContext() == context->ctx);
 #else
-    UNUSED_PARM(context);
     return false;
 #endif
 }
@@ -1075,7 +1067,8 @@ void ksGpuWindow_Destroy(ksGpuWindow *window) {
     }
 
     if (window->hInstance) {
-        if (!UnregisterClassA(APPLICATION_NAME, window->hInstance)) {
+        // The class stays registered while another window still uses it; the last window to go unregisters it.
+        if (!UnregisterClassA(APPLICATION_NAME, window->hInstance) && GetLastError() != ERROR_CLASS_HAS_WINDOWS) {
             Error("Failed to unregister window class.");
         }
         window->hInstance = NULL;
@@ -1139,7 +1132,8 @@ bool ksGpuWindow_Create(ksGpuWindow *window, ksDriverInstance *instance, const k
     wc.lpszMenuName = NULL;
     wc.lpszClassName = APPLICATION_NAME;
 
-    if (!RegisterClassA(&wc)) {
+    // Another window of this process may already have registered the class (each graphics plugin owns a window).
+    if (!RegisterClassA(&wc) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) {
         Error("Failed to register window class.");
         return false;
     }
@@ -1333,33 +1327,35 @@ void ksGpuWindow_Destroy(ksGpuWindow *window) {
     ksGpuContext_Destroy(&window->context);
     ksGpuDevice_Destroy(&window->device);
 
-    if (window->windowFullscreen) {
-        ChangeVideoMode_XF86VidMode(window->xDisplay, window->xScreen, NULL, NULL, NULL, &window->desktopWidth,
-                                    &window->desktopHeight, &window->desktopRefreshRate);
+    if (window->xDisplay) {
+        if (window->windowFullscreen) {
+            ChangeVideoMode_XF86VidMode(window->xDisplay, window->xScreen, NULL, NULL, NULL, &window->desktopWidth,
+                                        &window->desktopHeight, &window->desktopRefreshRate);
 
-        XUngrabPointer(window->xDisplay, CurrentTime);
-        XUngrabKeyboard(window->xDisplay, CurrentTime);
+            XUngrabPointer(window->xDisplay, CurrentTime);
+            XUngrabKeyboard(window->xDisplay, CurrentTime);
+        }
+
+        if (window->xWindow) {
+            XUnmapWindow(window->xDisplay, window->xWindow);
+            XDestroyWindow(window->xDisplay, window->xWindow);
+            window->xWindow = 0;
+        }
+
+        if (window->xColormap) {
+            XFreeColormap(window->xDisplay, window->xColormap);
+            window->xColormap = 0;
+        }
+
+        if (window->xVisual) {
+            XFree(window->xVisual);
+            window->xVisual = NULL;
+        }
+
+        XFlush(window->xDisplay);
+        XCloseDisplay(window->xDisplay);
+        window->xDisplay = NULL;
     }
-
-    if (window->xWindow) {
-        XUnmapWindow(window->xDisplay, window->xWindow);
-        XDestroyWindow(window->xDisplay, window->xWindow);
-        window->xWindow = 0;
-    }
-
-    if (window->xColormap) {
-        XFreeColormap(window->xDisplay, window->xColormap);
-        window->xColormap = 0;
-    }
-
-    if (window->xVisual) {
-        XFree(window->xVisual);
-        window->xVisual = NULL;
-    }
-
-    XFlush(window->xDisplay);
-    XCloseDisplay(window->xDisplay);
-    window->xDisplay = NULL;
 }
 
 bool ksGpuWindow_Create(ksGpuWindow *window, ksDriverInstance *instance, const ksGpuQueueInfo *queueInfo, const int queueIndex,
@@ -1693,25 +1689,27 @@ void ksGpuWindow_Destroy(ksGpuWindow *window) {
     ksGpuContext_Destroy(&window->context);
     ksGpuDevice_Destroy(&window->device);
 
+    if (window->connection) {
 #if defined(OS_LINUX_XCB_GLX)
-    glXDestroyWindow(window->xDisplay, window->glxWindow);
-    XFlush(window->xDisplay);
-    XCloseDisplay(window->xDisplay);
-    window->xDisplay = NULL;
+        glXDestroyWindow(window->xDisplay, window->glxWindow);
+        XFlush(window->xDisplay);
+        XCloseDisplay(window->xDisplay);
+        window->xDisplay = NULL;
 #else
-    xcb_glx_delete_window(window->connection, window->glxWindow);
+        xcb_glx_delete_window(window->connection, window->glxWindow);
 #endif
 
-    if (window->windowFullscreen) {
-        ChangeVideoMode_XcbRandR_1_4(window->connection, window->screen, NULL, NULL, NULL, &window->desktopWidth,
-                                     &window->desktopHeight, &window->desktopRefreshRate);
-    }
+        if (window->windowFullscreen) {
+            ChangeVideoMode_XcbRandR_1_4(window->connection, window->screen, NULL, NULL, NULL, &window->desktopWidth,
+                                         &window->desktopHeight, &window->desktopRefreshRate);
+        }
 
-    xcb_destroy_window(window->connection, window->window);
-    xcb_free_colormap(window->connection, window->colormap);
-    xcb_flush(window->connection);
-    xcb_disconnect(window->connection);
-    xcb_key_symbols_free(window->key_symbols);
+        xcb_destroy_window(window->connection, window->window);
+        xcb_free_colormap(window->connection, window->colormap);
+        xcb_flush(window->connection);
+        xcb_disconnect(window->connection);
+        xcb_key_symbols_free(window->key_symbols);
+    }
 }
 
 bool ksGpuWindow_Create(ksGpuWindow *window, ksDriverInstance *instance, const ksGpuQueueInfo *queueInfo, const int queueIndex,
@@ -2142,7 +2140,7 @@ void ksGpuWindow_Destroy(ksGpuWindow *window) {
     if (window->keyboard != NULL) wl_keyboard_destroy(window->keyboard);
     if (window->seat != NULL) wl_seat_destroy(window->seat);
 
-    wl_egl_window_destroy(window->context.native_window);
+    if (window->context.native_window) wl_egl_window_destroy(window->context.native_window);
 
     if (window->compositor != NULL) wl_compositor_destroy(window->compositor);
     if (window->registry != NULL) wl_registry_destroy(window->registry);
@@ -2598,28 +2596,24 @@ void ksGpuWindow_Destroy(ksGpuWindow *window) {
 bool ksGpuWindow_Create(ksGpuWindow *window, ksDriverInstance *instance, const ksGpuQueueInfo *queueInfo, const int queueIndex,
                         const ksGpuSurfaceColorFormat colorFormat, const ksGpuSurfaceDepthFormat depthFormat,
                         const ksGpuSampleCount sampleCount, const int width, const int height, const bool fullscreen) {
-#ifdef XR_USE_PLATFORM_EGL
     return ksGpuWindow_CreateEGL(window, instance, queueInfo, queueIndex, colorFormat, depthFormat, sampleCount, width, height,
-                                 fullscreen);
-#else
-    return false;
-#endif
+                                 fullscreen, KS_GPU_EGL_API_OPENGL_ES);
 }
 
 #endif
 
-#ifdef XR_USE_PLATFORM_EGL
-
 static bool ksGpuContext_CreateForSurfaceEGL(ksGpuContext *context, const ksGpuDevice *device, const int queueIndex,
                                              const ksGpuSurfaceColorFormat colorFormat, const ksGpuSurfaceDepthFormat depthFormat,
-                                             const ksGpuSampleCount sampleCount, EGLDisplay dpy) {
+                                             const ksGpuSampleCount sampleCount, EGLDisplay dpy, EGLenum api) {
     (void)sampleCount;
     context->device = device;
     context->dpy = dpy;
 
+    EGL(eglBindAPI(api));
+
     // clang-format off
-    EGLint glesContextAttribs[] = {
-        EGL_CONTEXT_CLIENT_VERSION, OPENGLES_VERSION_MAJOR,
+    EGLint contextAttribs[] = {
+        EGL_CONTEXT_CLIENT_VERSION, (api ==  EGL_OPENGL_API ? OPENGL_VERSION_MAJOR : OPENGLES_VERSION_MAJOR),
         EGL_CONTEXT_PRIORITY_LEVEL_IMG, EGL_CONTEXT_PRIORITY_MEDIUM_IMG,
         EGL_NONE,
     };
@@ -2627,8 +2621,7 @@ static bool ksGpuContext_CreateForSurfaceEGL(ksGpuContext *context, const ksGpuD
     // Use the default priority if KS_GPU_QUEUE_PRIORITY_MEDIUM is selected.
     const ksGpuQueuePriority priority = device->queueInfo.queuePriorities[queueIndex];
     if (priority != KS_GPU_QUEUE_PRIORITY_MEDIUM) {
-        glesContextAttribs[3] =
-            (priority == KS_GPU_QUEUE_PRIORITY_LOW) ? EGL_CONTEXT_PRIORITY_LOW_IMG : EGL_CONTEXT_PRIORITY_HIGH_IMG;
+        contextAttribs[3] = (priority == KS_GPU_QUEUE_PRIORITY_LOW) ? EGL_CONTEXT_PRIORITY_LOW_IMG : EGL_CONTEXT_PRIORITY_HIGH_IMG;
     }
 
     const ksGpuSurfaceBits bits = ksGpuContext_BitsForSurfaceFormat(colorFormat, depthFormat);
@@ -2636,7 +2629,7 @@ static bool ksGpuContext_CreateForSurfaceEGL(ksGpuContext *context, const ksGpuD
     // clang-format off
     const EGLint configAttribs[] = {
         EGL_SURFACE_TYPE, EGL_WINDOW_BIT,
-        EGL_RENDERABLE_TYPE, EGL_OPENGL_ES3_BIT,
+        EGL_RENDERABLE_TYPE, (api ==  EGL_OPENGL_API ? EGL_OPENGL_BIT : EGL_OPENGL_ES3_BIT),
         EGL_RED_SIZE, bits.redBits,
         EGL_GREEN_SIZE, bits.greenBits,
         EGL_BLUE_SIZE, bits.blueBits,
@@ -2649,20 +2642,18 @@ static bool ksGpuContext_CreateForSurfaceEGL(ksGpuContext *context, const ksGpuD
     EGLint numConfigs;
     EGL(eglChooseConfig(context->dpy, configAttribs, &config, 1, &numConfigs));
 
-    context->ctx = eglCreateContext(context->dpy, config, EGL_NO_CONTEXT, glesContextAttribs);
+    context->ctx = eglCreateContext(context->dpy, config, EGL_NO_CONTEXT, contextAttribs);
     if (context->ctx == EGL_NO_CONTEXT) {
         Error("eglCreateContext() failed: %s", EglErrorString(eglGetError()));
         return false;
     }
-
-    EGL(eglBindAPI(EGL_OPENGL_ES_API));
 
     return true;
 }
 
 bool ksGpuWindow_CreateEGL(ksGpuWindow *window, ksDriverInstance *instance, const ksGpuQueueInfo *queueInfo, int queueIndex,
                            ksGpuSurfaceColorFormat colorFormat, ksGpuSurfaceDepthFormat depthFormat, ksGpuSampleCount sampleCount,
-                           int width, int height, bool fullscreen) {
+                           int width, int height, bool fullscreen, enum ksGpuEglApi api) {
     memset(window, 0, sizeof(ksGpuWindow));
     (void)fullscreen;
 
@@ -2697,17 +2688,37 @@ bool ksGpuWindow_CreateEGL(ksGpuWindow *window, ksDriverInstance *instance, cons
 
     printf("Loaded EGL %d.%d after reload.\n", GLAD_VERSION_MAJOR(eglVersion), GLAD_VERSION_MINOR(eglVersion));
 
+    EGLenum client_api = 0;
+    if (api == KS_GPU_EGL_API_OPENGL) {
+        client_api = EGL_OPENGL_API;
+    } else if (api == KS_GPU_EGL_API_OPENGL_ES) {
+        client_api = EGL_OPENGL_ES_API;
+    }
+
+    if (client_api == 0) {
+        Error("Unknown client API");
+    }
+
     ksGpuDevice_Create(&window->device, instance, queueInfo);
-    ksGpuContext_CreateForSurfaceEGL(&window->context, &window->device, queueIndex, colorFormat, depthFormat, sampleCount, dpy);
+    ksGpuContext_CreateForSurfaceEGL(&window->context, &window->device, queueIndex, colorFormat, depthFormat, sampleCount, dpy,
+                                     client_api);
 
     ksGpuContext_SetCurrent(&window->context);
 
+    if (api == KS_GPU_EGL_API_OPENGL) {
 #if defined(OS_ANDROID)
-    gladLoaderLoadGLES2();
+        Error("OpenGL not supported on Android");
+        return false;
 #else
-    return false;
+        gladLoaderLoadGL();
 #endif
+    } else if (api == KS_GPU_EGL_API_OPENGL_ES) {
+#ifdef GLAD_GLES2
+        gladLoaderLoadGLES2();
+#else
+        Error("OpenGLES not supported");
+        return false;
+#endif
+    }
     return true;
 }
-
-#endif

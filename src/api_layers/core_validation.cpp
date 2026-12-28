@@ -27,6 +27,7 @@
 #include "validation_utils.h"
 #include "xr_generated_core_validation.hpp"
 #include "xr_generated_dispatch_table.h"
+#include "layer_utils.h"
 
 #include <openxr/openxr.h>
 #include <openxr/openxr_loader_negotiation.h>
@@ -52,166 +53,6 @@
 #include "android/log.h"
 #endif
 
-// Log recording information
-enum CoreValidationRecordType {
-    RECORD_NONE = 0,
-    RECORD_TEXT_COUT,
-    RECORD_TEXT_FILE,
-    RECORD_HTML_FILE,
-};
-
-struct CoreValidationRecordInfo {
-    bool initialized;
-    CoreValidationRecordType type;
-    std::string file_name;
-};
-
-static CoreValidationRecordInfo g_record_info = {};
-static std::mutex g_record_mutex = {};
-
-// HTML utilities
-bool CoreValidationWriteHtmlHeader() {
-    try {
-        std::unique_lock<std::mutex> mlock(g_record_mutex);
-        std::ofstream html_file;
-        html_file.open(g_record_info.file_name, std::ios::out);
-        html_file << "<!doctype html>\n"
-                     "<html>\n"
-                     "    <head>\n"
-                     "        <title>OpenXR Core Validation</title>\n"
-                     "        <style type='text/css'>\n"
-                     "        html {\n"
-                     "            background-color: #0b1e48;\n"
-                     "            background-image: url('https://vulkan.lunarg.com/img/bg-starfield.jpg');\n"
-                     "            background-position: center;\n"
-                     "            -webkit-background-size: cover;\n"
-                     "            -moz-background-size: cover;\n"
-                     "            -o-background-size: cover;\n"
-                     "            background-size: cover;\n"
-                     "            background-attachment: fixed;\n"
-                     "            background-repeat: no-repeat;\n"
-                     "            height: 100%;\n"
-                     "        }\n"
-                     "        #header {\n"
-                     "            z-index: -1;\n"
-                     "        }\n"
-                     "        #header>img {\n"
-                     "            position: absolute;\n"
-                     "            width: 160px;\n"
-                     "            margin-left: -280px;\n"
-                     "            top: -10px;\n"
-                     "            left: 50%;\n"
-                     "        }\n"
-                     "        #header>h1 {\n"
-                     "            font-family: Arial, 'Helvetica Neue', Helvetica, sans-serif;\n"
-                     "            font-size: 48px;\n"
-                     "            font-weight: 200;\n"
-                     "            text-shadow: 4px 4px 5px #000;\n"
-                     "            color: #eee;\n"
-                     "            position: absolute;\n"
-                     "            width: 600px;\n"
-                     "            margin-left: -80px;\n"
-                     "            top: 8px;\n"
-                     "            left: 50%;\n"
-                     "        }\n"
-                     "        body {\n"
-                     "            font-family: Consolas, monaco, monospace;\n"
-                     "            font-size: 14px;\n"
-                     "            line-height: 20px;\n"
-                     "            color: #eee;\n"
-                     "            height: 100%;\n"
-                     "            margin: 0;\n"
-                     "            overflow: hidden;\n"
-                     "        }\n"
-                     "        #wrapper {\n"
-                     "            background-color: rgba(0, 0, 0, 0.7);\n"
-                     "            border: 1px solid #446;\n"
-                     "            box-shadow: 0px 0px 10px #000;\n"
-                     "            padding: 8px 12px;\n"
-                     "            display: inline-block;\n"
-                     "            position: absolute;\n"
-                     "            top: 80px;\n"
-                     "            bottom: 25px;\n"
-                     "            left: 50px;\n"
-                     "            right: 50px;\n"
-                     "            overflow: auto;\n"
-                     "        }\n"
-                     "        details>*:not(summary) {\n"
-                     "            margin-left: 22px;\n"
-                     "        }\n"
-                     "        summary:only-child {\n"
-                     "            display: block;\n"
-                     "            padding-left: 15px;\n"
-                     "        }\n"
-                     "        details>summary:only-child::-webkit-details-marker {\n"
-                     "            display: none;\n"
-                     "            padding-left: 15px;\n"
-                     "        }\n"
-                     "        .headervar, .generalheadertype, .warningheadertype, .errorheadertype, .debugheadertype, .headerval, "
-                     ".timestampval {\n"
-                     "            display: inline;\n"
-                     "            margin: 0 9px;\n"
-                     "        }\n"
-                     "        .var, .type, .val {\n"
-                     "            display: inline;\n"
-                     "            margin: 0 6px;\n"
-                     "        }\n"
-                     "        .warningheadertype, .type {\n"
-                     "            color: #dce22f;\n"
-                     "        }\n"
-                     "        .errorheadertype, .type {\n"
-                     "            color: #ff1616;\n"
-                     "        }\n"
-                     "        .debugheadertype, .type {\n"
-                     "            color: #888;\n"
-                     "        }\n"
-                     "        .generalheadertype, .type {\n"
-                     "            color: #acf;\n"
-                     "        }\n"
-                     "        .headerval, .val {\n"
-                     "            color: #afa;\n"
-                     "            text-align: right;\n"
-                     "        }\n"
-                     "        .timestampval {\n"
-                     "            color: #888;\n"
-                     "        }\n"
-                     "        .thd {\n"
-                     "            color: #888;\n"
-                     "        }\n"
-                     "        </style>\n"
-                     "    </head>\n"
-                     "    <body>\n"
-                     "        <div id='header'>\n"
-                     "            <img src='https://lunarg.com/wp-content/uploads/2016/02/LunarG-wReg-150.png' />\n"
-                     "            <h1>OpenXR Core Validation</h1>\n"
-                     "        </div>\n"
-                     "        <div id='wrapper'>\n";
-        return true;
-    } catch (...) {
-        return false;
-    }
-}
-
-bool CoreValidationWriteHtmlFooter() {
-    try {
-        std::unique_lock<std::mutex> mlock(g_record_mutex);
-        std::ofstream html_file;
-        html_file.open(g_record_info.file_name, std::ios::out | std::ios::app);
-        html_file << "        </div>\n"
-                     "    </body>\n"
-                     "</html>";
-
-        // Writing the footer means we're done.
-        if (g_record_info.initialized) {
-            g_record_info.initialized = false;
-            g_record_info.type = RECORD_NONE;
-        }
-        return true;
-    } catch (...) {
-        return false;
-    }
-}
-
 // For routing platform_utils.hpp messages.
 void LogPlatformUtilsError(const std::string &message) {
     (void)message;  // maybe unused
@@ -226,219 +67,22 @@ void LogPlatformUtilsError(const std::string &message) {
 #endif
 }
 
-// Get the current time as a string
-std::string GenerateTimestamp() {
-    auto now = std::chrono::system_clock::now();
-    std::time_t now_c = std::chrono::system_clock::to_time_t(now);
-    std::tm local_tm = *std::localtime(&now_c);
-    std::ostringstream oss;
-    oss << std::put_time(&local_tm, "%Y-%m-%d %H:%M:%S");
-    return oss.str();
-}
-
 // Function to record all the core validation information
 void CoreValidLogMessage(GenValidUsageXrInstanceInfo *instance_info, const std::string &message_id,
                          GenValidUsageDebugSeverity message_severity, const std::string &command_name,
                          std::vector<GenValidUsageXrObjectInfo> objects_info, const std::string &message) {
-    if (g_record_info.initialized) {
-        std::unique_lock<std::mutex> mlock(g_record_mutex);
+    auto &logger = ValidationLogger::GetInstance();
 
-        // Generate a timestamp
-        std::string timestamp = GenerateTimestamp();
-
-        // Debug Utils items (in case we need them)
-        XrDebugUtilsMessageSeverityFlagsEXT debug_utils_severity = 0;
-
-        std::string severity_string;
-        switch (message_severity) {
-            case VALID_USAGE_DEBUG_SEVERITY_DEBUG:
-                severity_string = "VALID_DEBUG";
-                debug_utils_severity = XR_DEBUG_UTILS_MESSAGE_SEVERITY_VERBOSE_BIT_EXT;
-                break;
-            case VALID_USAGE_DEBUG_SEVERITY_INFO:
-                severity_string = "VALID_INFO";
-                debug_utils_severity = XR_DEBUG_UTILS_MESSAGE_SEVERITY_INFO_BIT_EXT;
-                break;
-            case VALID_USAGE_DEBUG_SEVERITY_WARNING:
-                severity_string = "VALID_WARNING";
-                debug_utils_severity = XR_DEBUG_UTILS_MESSAGE_SEVERITY_WARNING_BIT_EXT;
-                break;
-            case VALID_USAGE_DEBUG_SEVERITY_ERROR:
-                severity_string = "VALID_ERROR";
-                debug_utils_severity = XR_DEBUG_UTILS_MESSAGE_SEVERITY_ERROR_BIT_EXT;
-                break;
-            default:
-                severity_string = "VALID_UNKNOWN";
-                break;
-        }
-        NamesAndLabels names_and_labels;
-        // If we have instance information, see if we need to log this information out to a debug messenger
-        // callback.
-        if (nullptr != instance_info) {
-            if (!instance_info->debug_messengers.empty()) {
-                std::vector<XrSdkLogObjectInfo> objects;
-                objects.reserve(objects_info.size());
-                std::transform(objects_info.begin(), objects_info.end(), std::back_inserter(objects),
-                               [](GenValidUsageXrObjectInfo const &info) {
-                                   return XrSdkLogObjectInfo{info.handle, info.type};  // force code wrap
-                               });
-
-                // Setup our callback data once
-                XrDebugUtilsMessengerCallbackDataEXT callback_data = {XR_TYPE_DEBUG_UTILS_MESSENGER_CALLBACK_DATA_EXT};
-                callback_data.messageId = message_id.c_str();
-                callback_data.functionName = command_name.c_str();
-                callback_data.message = message.c_str();
-                if (!instance_info->debug_data.Empty()) {
-                    names_and_labels = instance_info->debug_data.PopulateNamesAndLabels(std::move(objects));
-                    names_and_labels.PopulateCallbackData(callback_data);
-                }
-
-                // Loop through all active messengers and give each a chance to output information
-                for (const auto &debug_messenger : instance_info->debug_messengers) {
-                    CoreValidationMessengerInfo *validation_messenger_info = debug_messenger.get();
-                    XrDebugUtilsMessengerCreateInfoEXT *messenger_create_info = validation_messenger_info->create_info;
-                    // If a callback exists, and the message is of a type this callback cares about, call it.
-                    if (nullptr != messenger_create_info->userCallback &&
-                        0 != (messenger_create_info->messageSeverities & debug_utils_severity) &&
-                        0 != (messenger_create_info->messageTypes & XR_DEBUG_UTILS_MESSAGE_TYPE_VALIDATION_BIT_EXT)) {
-                        XrBool32 ret_val = messenger_create_info->userCallback(debug_utils_severity,
-                                                                               XR_DEBUG_UTILS_MESSAGE_TYPE_VALIDATION_BIT_EXT,
-                                                                               &callback_data, messenger_create_info->userData);
-                    }
-                }
-            }
-        }
-
-        switch (g_record_info.type) {
-            case RECORD_TEXT_COUT: {
-#if defined(ANDROID)
-#define ALOGI(...)       \
-    printf(__VA_ARGS__); \
-    __android_log_print(ANDROID_LOG_INFO, "core_validation", __VA_ARGS__)
-#else
-#define ALOGI(...) printf(__VA_ARGS__)
-#endif
-                ALOGI("[%s][%s|%s|%s]: %s \n", timestamp.c_str(), severity_string.c_str(), message_id.c_str(), command_name.c_str(),
-                      message.c_str());
-                if (!objects_info.empty()) {
-                    ALOGI("  Objects:\n");
-                    uint32_t count = 0;
-                    for (const auto &object_info : objects_info) {
-                        std::string object_type = GenValidUsageXrObjectTypeToString(object_info.type);
-                        std::string hexString = Uint64ToHexString(object_info.handle);
-                        ALOGI("   [%" PRIu32 "] - %s (%s)\n", count++, object_type.c_str(), hexString.c_str());
-                    }
-                }
-                if (!names_and_labels.labels.empty()) {
-                    ALOGI("  Session Labels:\n");
-                    uint32_t count = 0;
-                    for (const auto &session_label : names_and_labels.labels) {
-                        ALOGI("   [%" PRIu32 "] - %s\n", count++, session_label.labelName);
-#undef ALOGI
-                    }
-                }
-                break;
-            }
-            case RECORD_TEXT_FILE: {
-                std::ofstream text_file;
-                text_file.open(g_record_info.file_name, std::ios::out | std::ios::app);
-                text_file << "[" << timestamp << "]"  // force code wrap
-                          << "[" << severity_string << " | " << message_id << " | " << command_name << "] : " << message
-                          << std::endl;
-
-                if (!objects_info.empty()) {
-                    text_file << "  Objects:" << std::endl;
-                    uint32_t count = 0;
-                    for (const auto &object_info : objects_info) {
-                        std::string object_type = GenValidUsageXrObjectTypeToString(object_info.type);
-                        text_file << "   [" << std::to_string(count++) << "] - " << object_type << " ("
-                                  << Uint64ToHexString(object_info.handle) << ")";
-                        text_file << std::endl;
-                    }
-                }
-                if (!names_and_labels.labels.empty()) {
-                    text_file << "  Session Labels:" << std::endl;
-                    uint32_t count = 0;
-                    for (const auto &session_label : names_and_labels.labels) {
-                        text_file << "   [" << std::to_string(count++) << "] - " << session_label.labelName << std::endl;
-                    }
-                }
-                text_file << std::flush;
-                text_file.close();
-                break;
-            }
-            case RECORD_HTML_FILE: {
-                std::ofstream text_file;
-                text_file.open(g_record_info.file_name, std::ios::out | std::ios::app);
-                text_file << "<details class='data'>\n";
-                std::string header_type = "generalheadertype";
-                switch (message_severity) {
-                    case VALID_USAGE_DEBUG_SEVERITY_DEBUG:
-                        header_type = "debugheadertype";
-                        severity_string = "Debug Message";
-                        break;
-                    case VALID_USAGE_DEBUG_SEVERITY_INFO:
-                        severity_string = "Info Message";
-                        break;
-                    case VALID_USAGE_DEBUG_SEVERITY_WARNING:
-                        header_type = "warningheadertype";
-                        severity_string = "Warning Message";
-                        break;
-                    case VALID_USAGE_DEBUG_SEVERITY_ERROR:
-                        header_type = "errorheadertype";
-                        severity_string = "Error Message";
-                        break;
-                    default:
-                        severity_string = "Unknown Message";
-                        break;
-                }
-                text_file << "   <summary>\n"
-                          << "      <div class='timestampval'>[" << timestamp << "]</div>\n"
-                          << "      <div class='" << header_type << "'>" << severity_string << "</div>\n"
-                          << "      <div class='headerval'>" << command_name << "</div>\n"
-                          << "      <div class='headervar'>" << message_id << "</div>\n"
-                          << "   </summary>\n";
-                text_file << "   <div class='data'>\n";
-                text_file << "      <div class='val'>" << message << "</div>\n";
-                if (!objects_info.empty()) {
-                    text_file << "      <details class='data'>\n";
-                    text_file << "         <summary>\n";
-                    text_file << "            <div class='type'>Relevant OpenXR Objects</div>\n";
-                    text_file << "         </summary>\n";
-                    uint32_t count = 0;
-                    for (const auto &object_info : objects_info) {
-                        std::string object_type = GenValidUsageXrObjectTypeToString(object_info.type);
-                        text_file << "         <div class='data'>\n";
-                        text_file << "             <div class='var'>[" << count++ << "]</div>\n";
-                        text_file << "             <div class='type'>" << object_type << "</div>\n";
-                        text_file << "             <div class='val'>" << Uint64ToHexString(object_info.handle) << "</div>\n";
-                        text_file << "         </div>\n";
-                    }
-                    text_file << "      </details>\n";
-                    text_file << std::flush;
-                }
-                if (!names_and_labels.labels.empty()) {
-                    text_file << "      <details class='data'>\n";
-                    text_file << "         <summary>\n";
-                    text_file << "            <div class='type'>Relevant Session Labels</div>\n";
-                    text_file << "         </summary>\n";
-                    uint32_t count = 0;
-                    for (const auto &session_label : names_and_labels.labels) {
-                        text_file << "         <div class='data'>\n";
-                        text_file << "             <div class='var'>[" << count++ << "]</div>\n";
-                        text_file << "             <div class='type'>" << session_label.labelName << "</div>\n";
-                        text_file << "         </div>\n";
-                    }
-                    text_file << "      </details>\n";
-                }
-                text_file << "   </div>\n";
-                text_file << "</details>\n";
-                break;
-            }
-            default:
-                break;
-        }
+    std::vector<XrObjectInfo> objectInfo;
+    for (const auto &object : objects_info) {
+        XrObjectInfo newInfo;
+        newInfo.handle = object.handle;
+        newInfo.type = object.type;
+        newInfo.type_name = GenValidUsageXrObjectTypeToString(object.type);
+        objectInfo.push_back(newInfo);
     }
+    logger.LogMessage(message_id, (UsageDebugSeverity)message_severity, command_name,
+                      instance_info != nullptr ? &instance_info->debug_data : nullptr, message, objectInfo);
 }
 
 void reportInternalError(std::string const &message) {
@@ -514,46 +158,17 @@ XRAPI_ATTR XrResult XRAPI_CALL CoreValidationXrCreateApiLayerInstance(const XrIn
     try {
         XrApiLayerCreateInfo new_api_layer_info = {};
         XrResult validation_result = XR_SUCCESS;
-        bool user_defined_output = false;
-        bool first_time = !g_record_info.initialized;
-
-        if (!g_record_info.initialized) {
-            g_record_info.initialized = true;
-            g_record_info.type = RECORD_TEXT_COUT;
-        }
 
 #if !defined(ANDROID)
-        std::string export_type = PlatformUtilsGetEnv("XR_CORE_VALIDATION_EXPORT_TYPE");
-        std::string file_name = PlatformUtilsGetEnv("XR_CORE_VALIDATION_FILE_NAME");
+        std::string export_type = "XR_CORE_VALIDATION_EXPORT_TYPE";
+        std::string file_name = "XR_CORE_VALIDATION_FILE_NAME";
 #else
-        // We match the pattern used by the Vulkan api_dump layer here
-        // (we replace the `XR_` prefix with `debug.` and make it lowercase.)
-        // adb shell "setprop debug.api_dump_file_name '/sdcard/xr_apidump.txt'"
-        std::string export_type = PlatformUtilsGetAndroidSystemProperty("debug.core_validation_export_type");
-        std::string file_name = PlatformUtilsGetAndroidSystemProperty("debug.core_validation_file_name");
+        std::string export_type = "debug.core_validation_export_type";
+        std::string file_name = "debug.core_validation_file_name";
 #endif
-        if (!file_name.empty()) {
-            g_record_info.file_name = file_name;
-            g_record_info.type = RECORD_TEXT_FILE;
-            user_defined_output = true;
-        }
 
-        if (!export_type.empty()) {
-            std::string export_type_lower = export_type;
-            std::transform(export_type.begin(), export_type.end(), export_type_lower.begin(),
-                           [](unsigned char c) { return std::tolower(c); });
-
-            if (export_type_lower == "html" && first_time) {
-                g_record_info.type = RECORD_HTML_FILE;
-                if (!CoreValidationWriteHtmlHeader()) {
-                    return XR_ERROR_INITIALIZATION_FAILED;
-                }
-            } else if (export_type_lower == "none") {
-                g_record_info.type = RECORD_NONE;
-            }
-        }
-        std::cerr << "Core Validation output type: " << (export_type.empty() ? "text" : export_type)
-                  << ", first time = " << (first_time ? "true" : "false") << std::endl;
+        auto &logger = ValidationLogger::GetInstance();
+        logger.Initialize("Core Validation", "openxr_core_validation", export_type, file_name);
 
         CoreValidLogMessage(nullptr, "VUID-CoreValidation-Initialize", VALID_USAGE_DEBUG_SEVERITY_DEBUG, "xrCreateApiLayerInstance",
                             std::vector<GenValidUsageXrObjectInfo>(), "Core Validation Layer is initialized");
@@ -613,8 +228,8 @@ XRAPI_ATTR XrResult XRAPI_CALL CoreValidationXrCreateApiLayerInstance(const XrIn
                 XrDebugUtilsMessengerEXT messenger;
                 validation_result = CoreValidationXrCreateDebugUtilsMessengerEXT(*instance, dbg_utils_create_info, &messenger);
                 // If we created a debug messenger, turn off the text output unless a user indicates they wanted it
-                if (XR_SUCCESS == validation_result && !user_defined_output) {
-                    g_record_info.type = RECORD_NONE;
+                if (XR_SUCCESS == validation_result) {
+                    ValidationLogger::GetInstance().DisableFileLogging();
                 }
                 break;
             }
@@ -644,16 +259,8 @@ void EraseAllInstanceTableMapElements(GenValidUsageXrInstanceInfo *search_value)
 XRAPI_ATTR XrResult XRAPI_CALL CoreValidationXrDestroyInstance(XrInstance instance) {
     GenValidUsageInputsXrDestroyInstance(instance);
     if (XR_NULL_HANDLE != instance) {
-        auto info_with_lock = g_instance_info.getWithLock(instance);
-        GenValidUsageXrInstanceInfo *gen_instance_info = info_with_lock.second;
-        if (nullptr != gen_instance_info) {
-            // Destroy any messenger handles the layer created implicitly
-            // (e.g. from the next chain during instance creation).
-            while (!gen_instance_info->debug_messengers.empty()) {
-                XrDebugUtilsMessengerEXT messenger = gen_instance_info->debug_messengers.back()->messenger;
-                gen_instance_info->debug_messengers.pop_back();
-                CoreValidationXrDestroyDebugUtilsMessengerEXT(messenger);
-            }
+        for (XrDebugUtilsMessengerEXT messenger : ValidationLogger::GetInstance().GetDebugMessengers()) {
+            CoreValidationXrDestroyDebugUtilsMessengerEXT(messenger);
         }
     }
 
@@ -661,8 +268,8 @@ XRAPI_ATTR XrResult XRAPI_CALL CoreValidationXrDestroyInstance(XrInstance instan
                         std::vector<GenValidUsageXrObjectInfo>(), "Core Validation Layer will be destroyed");
 
     XrResult result = GenValidUsageNextXrDestroyInstance(instance);
-    if (!g_instance_info.empty() && g_record_info.type == RECORD_HTML_FILE) {
-        CoreValidationWriteHtmlFooter();
+    if (!g_instance_info.empty()) {
+        ValidationLogger::GetInstance().Shutdown();
     }
     return result;
 }
@@ -800,10 +407,7 @@ XRAPI_ATTR XrResult XRAPI_CALL CoreValidationXrCreateDebugUtilsMessengerEXT(XrIn
         if (nullptr != gen_instance_info) {
             auto *new_create_info = new XrDebugUtilsMessengerCreateInfoEXT(*createInfo);
             new_create_info->next = nullptr;
-            UniqueCoreValidationMessengerInfo new_messenger_info(new CoreValidationMessengerInfo);
-            new_messenger_info->messenger = *messenger;
-            new_messenger_info->create_info = new_create_info;
-            gen_instance_info->debug_messengers.push_back(std::move(new_messenger_info));
+            ValidationLogger::GetInstance().AddDebugMessenger(new_create_info, *messenger);
         }
         return result;
     } catch (...) {
@@ -824,15 +428,7 @@ XRAPI_ATTR XrResult XRAPI_CALL CoreValidationXrDestroyDebugUtilsMessengerEXT(XrD
         if (XR_NULL_HANDLE == messenger) {
             return XR_ERROR_HANDLE_INVALID;
         }
-        auto info_with_lock = g_debugutilsmessengerext_info.getWithLock(messenger);
-        if (info_with_lock.second != nullptr) {
-            GenValidUsageXrHandleInfo *gen_handle_info = info_with_lock.second;
-            if (nullptr != gen_handle_info) {
-                auto &debug_messengers = gen_handle_info->instance_info->debug_messengers;
-                vector_remove_if_and_erase(
-                    debug_messengers, [=](UniqueCoreValidationMessengerInfo const &msg) { return msg->messenger == messenger; });
-            }
-        }
+        ValidationLogger::GetInstance().RemoveDebugMessenger(messenger);
         return result;
     } catch (...) {
         return XR_ERROR_VALIDATION_FAILURE;
