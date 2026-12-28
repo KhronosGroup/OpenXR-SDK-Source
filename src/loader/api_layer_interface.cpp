@@ -453,16 +453,21 @@ ApiLayerInterface::ApiLayerInterface(const std::string& layer_name, LoaderPlatfo
       _supported_extensions(supported_extensions) {}
 
 ApiLayerInterface::~ApiLayerInterface() {
-    try {
+#ifndef XRLOADER_DISABLE_EXCEPTION_HANDLING
+    try
+#endif
+    {
         std::string info_message = "ApiLayerInterface being destroyed for layer ";
         info_message += _layer_name;
         LoaderLogger::LogInfoMessage("", info_message);
     }
+#ifndef XRLOADER_DISABLE_EXCEPTION_HANDLING
     // NOLINTNEXTLINE(bugprone-empty-catch)
     catch (...) {
         // Need a try catch here to avoid concerns about exceptions in a destructor
         // If logging fails here there isn't much we can do so left intentionally empty
     }
+#endif
 
     LoaderPlatformLibraryClose(_layer_library);
 }

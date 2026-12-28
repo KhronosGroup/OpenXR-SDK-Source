@@ -299,15 +299,20 @@ RuntimeInterface::RuntimeInterface(LoaderPlatformLibraryHandle runtime_library, 
     : _runtime_library(runtime_library), _get_instance_proc_addr(get_instance_proc_addr) {}
 
 RuntimeInterface::~RuntimeInterface() {
-    try {
+#ifndef XRLOADER_DISABLE_EXCEPTION_HANDLING
+    try
+#endif
+    {
         std::string info_message = "RuntimeInterface being destroyed.";
         LoaderLogger::LogInfoMessage("", info_message);
     }
+#ifndef XRLOADER_DISABLE_EXCEPTION_HANDLING
     // NOLINTNEXTLINE(bugprone-empty-catch)
     catch (...) {
         // Need a try catch here to avoid concerns about exceptions in a destructor
         // If logging fails here there isn't much we can do so left intentionally empty
     }
+#endif
 
     {
         std::scoped_lock<std::mutex> mlock(_dispatch_table_mutex);
