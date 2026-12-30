@@ -63,7 +63,8 @@ jobs:
     variables:
       VULKAN_SDK: "$(System.DefaultWorkingDirectory)\\vulkan_sdk\\$(VULKAN_SDK_VERSION)"
     pool:
-      vmImage: "windows-latest"
+      # Match the Visual Studio 17 2022 generator in shared.py.
+      vmImage: "windows-2022"
     # Use the json emitted by the generator job to set up this matrix
     strategy:
       matrix: $[ dependencies.generator.outputs['winmatrix.winbuild'] ]

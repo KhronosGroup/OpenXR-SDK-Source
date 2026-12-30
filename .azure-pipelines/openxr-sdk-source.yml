@@ -90,7 +90,7 @@ stages:
       - job: windows_build_archive
         displayName: "Windows MSVC"
         pool:
-          vmImage: "windows-latest"
+          vmImage: "windows-2022"
         steps:
           - task: DownloadPipelineArtifact@2
             displayName: Download archived OpenXR-SDK
